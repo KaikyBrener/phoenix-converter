@@ -47,7 +47,7 @@ A high-performance desktop application for video and audio conversion with GPU a
 
 2. **Install PHOENIX Converter**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/KaikyBrener/phoenix-converter.git
    cd phoenix-converter
    pip install -r requirements.txt
    ```
