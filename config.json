@@ -1,0 +1,133 @@
+{
+  "app": {
+    "name": "PHOENIX Converter",
+    "version": "1.0.0",
+    "author": "Phoenix Development Team",
+    "title": "PHOENIX Converter - Professional Multimedia Conversion",
+    "width": 1400,
+    "height": 900,
+    "min_width": 1000,
+    "min_height": 700,
+    "theme": "dark",
+    "language": "pt-BR"
+  },
+  "database": {
+    "path": "phoenix.db",
+    "timeout": 30,
+    "check_same_thread": false,
+    "journal_mode": "WAL"
+  },
+  "ffmpeg": {
+    "path": "ffmpeg",
+    "timeout": 3600,
+    "log_level": "info",
+    "preset": "medium",
+    "max_threads": 4,
+    "buffer_size": 8192,
+    "gpu_enabled": true,
+    "gpu_acceleration": {
+      "nvidia": "cuda",
+      "intel": "qsv",
+      "amd": "amf"
+    }
+  },
+  "conversion": {
+    "max_concurrent": 2,
+    "auto_cleanup": true,
+    "temp_dir": "temp",
+    "output_format": "mp4",
+    "video_codec": "h264",
+    "audio_codec": "aac",
+    "quality": "high",
+    "bitrate_video": "5000k",
+    "bitrate_audio": "192k",
+    "fps": 30,
+    "resolution": "original",
+    "preserve_metadata": true
+  },
+  "performance": {
+    "queue_check_interval": 500,
+    "progress_update_interval": 1000,
+    "log_buffer_size": 1000,
+    "cache_enabled": true,
+    "cache_max_size": 104857600
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function}:{line} - {message}",
+    "rotation": "500 MB",
+    "retention": "7 days",
+    "compression": "zip"
+  },
+  "security": {
+    "verify_file_integrity": true,
+    "check_disk_space": true,
+    "min_disk_space_gb": 10,
+    "blocked_extensions": [],
+    "allowed_input_formats": [
+      "mp4", "avi", "mov", "mkv", "flv", "wmv", "webm", "dav", 
+      "m4v", "mpg", "mpeg", "3gp", "3g2", "mxf", "ogv", "ts"
+    ],
+    "allowed_output_formats": [
+      "mp4", "avi", "mov", "mkv", "flv", "wmv", "webm", "m4v", "mpg"
+    ]
+  },
+  "ui": {
+    "sidebar_width": 250,
+    "animation_duration": 300,
+    "icon_size": 24,
+    "border_radius": 8,
+    "colors": {
+      "primary": "#ff7f00",
+      "primary_dark": "#cc6600",
+      "background": "#0a0a0a",
+      "surface": "#1a1a1a",
+      "surface_light": "#2a2a2a",
+      "text_primary": "#ffffff",
+      "text_secondary": "#b0b0b0",
+      "border": "#3a3a3a",
+      "success": "#00d084",
+      "warning": "#ffa500",
+      "error": "#ff4444",
+      "info": "#00a8ff"
+    }
+  },
+  "presets": {
+    "youtube": {
+      "name": "YouTube",
+      "video_codec": "h264",
+      "audio_codec": "aac",
+      "bitrate_video": "8000k",
+      "bitrate_audio": "256k",
+      "fps": 30,
+      "resolution": "1920x1080"
+    },
+    "instagram": {
+      "name": "Instagram",
+      "video_codec": "h264",
+      "audio_codec": "aac",
+      "bitrate_video": "5000k",
+      "bitrate_audio": "128k",
+      "fps": 30,
+      "resolution": "1080x1350"
+    },
+    "portable": {
+      "name": "Portable",
+      "video_codec": "h264",
+      "audio_codec": "aac",
+      "bitrate_video": "2500k",
+      "bitrate_audio": "128k",
+      "fps": 24,
+      "resolution": "1280x720"
+    },
+    "hq": {
+      "name": "High Quality",
+      "video_codec": "h265",
+      "audio_codec": "aac",
+      "bitrate_video": "15000k",
+      "bitrate_audio": "320k",
+      "fps": 60,
+      "resolution": "3840x2160"
+    }
+  }
+}
