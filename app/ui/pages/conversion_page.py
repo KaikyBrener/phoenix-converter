@@ -1,67 +1,81 @@
 """Conversion page for PHOENIX Converter"""
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
-    QScrollArea, QMessageBox, QFileDialog
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QFrame,
+    QScrollArea,
+    QMessageBox
 )
-from PySide6.QtCore import Qt, pyqtSignal
-from PySide6.QtGui import QFont
-from pathlib import Path
 
-from app.utils.constants import UIColors, SUPPORTED_INPUT_FORMATS, SUPPORTED_OUTPUT_FORMATS
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QFont
+
+from app.utils.constants import UIColors, SUPPORTED_OUTPUT_FORMATS
 from app.controllers.conversion_controller import ConversionController
 from app.ui.components.custom_button import CustomButton
 from app.ui.components.custom_input import CustomInput
 from app.ui.components.file_selector import FileSelector
-from app.ui.components.progress_card import ProgressCard
 
 
 class ConversionPage(QWidget):
     """Conversion page of the application"""
-    
-    conversion_started = pyqtSignal(str)  # task_id
-    
+
+    conversion_started = Signal(str)
+
     def __init__(self, parent=None):
-        """Initialize conversion page"""
         super().__init__(parent)
+
         self._conversion_controller = ConversionController()
         self._setup_ui()
-    
+
     def _setup_ui(self) -> None:
         """Setup conversion page UI"""
+
         layout = QVBoxLayout()
         layout.setSpacing(16)
         layout.setContentsMargins(24, 24, 24, 24)
-        
+
         # Title
         title = QLabel("Nova Conversão")
+
         title_font = QFont()
         title_font.setPointSize(18)
         title_font.setBold(True)
+
         title.setFont(title_font)
-        title.setStyleSheet(f"color: {UIColors.TEXT_PRIMARY.value};")
+        title.setStyleSheet(
+            f"color: {UIColors.TEXT_PRIMARY.value};"
+        )
+
         layout.addWidget(title)
-        
-        # Scroll area for inputs
+
+        # Scroll
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+
         scroll.setStyleSheet(f"""
             QScrollArea {{
                 background-color: {UIColors.BACKGROUND.value};
                 border: none;
             }}
+
             QScrollBar:vertical {{
                 background-color: {UIColors.SURFACE.value};
                 width: 12px;
             }}
         """)
-        
+
         scroll_widget = QWidget()
+
         scroll_layout = QVBoxLayout(scroll_widget)
         scroll_layout.setSpacing(12)
-        
-        # File selection
+
+        # File frame
         file_frame = QFrame()
+
         file_frame.setStyleSheet(f"""
             QFrame {{
                 background-color: {UIColors.SURFACE.value};
@@ -70,42 +84,76 @@ class ConversionPage(QWidget):
                 padding: 16px;
             }}
         """)
-        
+
         file_layout = QVBoxLayout(file_frame)
         file_layout.setSpacing(12)
-        
+
+        # Input
         input_label = QLabel("Arquivo de Entrada")
-        input_label.setStyleSheet(f"color: {UIColors.TEXT_PRIMARY.value}; font-weight: bold;")
+
+        input_label.setStyleSheet(
+            f"""
+            color: {UIColors.TEXT_PRIMARY.value};
+            font-weight: bold;
+            """
+        )
+
         file_layout.addWidget(input_label)
-        
-        input_formats = "|".join([f"*.{fmt}" for fmt in SUPPORTED_INPUT_FORMATS['video']])
-        self.input_selector = FileSelector(f"Vídeos ({input_formats})", self)
+
+        video_filter = (
+            "Vídeos "
+            "(*.mp4 *.avi *.mov *.mkv *.flv *.wmv "
+            "*.webm *.dav *.DAV *.m4v *.mpg "
+            "*.mpeg *.3gp *.ts *.vob)"
+        )
+
+        self.input_selector = FileSelector(
+            video_filter,
+            parent=self
+        )
+
         file_layout.addWidget(self.input_selector)
-        
+
+        # Output
         output_label = QLabel("Arquivo de Saída")
-        output_label.setStyleSheet(f"color: {UIColors.TEXT_PRIMARY.value}; font-weight: bold;")
+
+        output_label.setStyleSheet(
+            f"""
+            color: {UIColors.TEXT_PRIMARY.value};
+            font-weight: bold;
+            """
+        )
+
         file_layout.addWidget(output_label)
-        
+
         output_layout = QHBoxLayout()
-        
-        self.output_selector = FileSelector("All Files (*.*)", self)
+
+        self.output_selector = FileSelector(
+            "Vídeo MP4 (*.mp4)",
+            save_mode=True,
+            parent=self
+        )
+
         output_layout.addWidget(self.output_selector)
-        
+
         self.output_format_input = CustomInput(
             "Formato de Saída",
             "select",
-            SUPPORTED_OUTPUT_FORMATS['video'],
+            SUPPORTED_OUTPUT_FORMATS["video"],
             parent=self
         )
+
         self.output_format_input.set_value("mp4")
+
         output_layout.addWidget(self.output_format_input)
-        
+
         file_layout.addLayout(output_layout)
-        
+
         scroll_layout.addWidget(file_frame)
-        
-        # Conversion settings
+
+        # Settings frame
         settings_frame = QFrame()
+
         settings_frame.setStyleSheet(f"""
             QFrame {{
                 background-color: {UIColors.SURFACE.value};
@@ -114,101 +162,179 @@ class ConversionPage(QWidget):
                 padding: 16px;
             }}
         """)
-        
+
         settings_layout = QVBoxLayout(settings_frame)
         settings_layout.setSpacing(12)
-        
+
         settings_title = QLabel("Configurações de Conversão")
-        settings_title.setStyleSheet(f"color: {UIColors.TEXT_PRIMARY.value}; font-weight: bold;")
+
+        settings_title.setStyleSheet(
+            f"""
+            color: {UIColors.TEXT_PRIMARY.value};
+            font-weight: bold;
+            """
+        )
+
         settings_layout.addWidget(settings_title)
-        
+
         # Settings grid
         settings_grid = QHBoxLayout()
         settings_grid.setSpacing(12)
-        
-        self.quality_input = CustomInput("Qualidade", "select", ["low", "medium", "high", "hq"], parent=self)
+
+        self.quality_input = CustomInput(
+            "Qualidade",
+            "select",
+            ["low", "medium", "high", "hq"],
+            parent=self
+        )
+
         self.quality_input.set_value("medium")
+
         settings_grid.addWidget(self.quality_input)
-        
-        self.fps_input = CustomInput("FPS", "number", min_value=24, max_value=60, parent=self)
+
+        self.fps_input = CustomInput(
+            "FPS",
+            "number",
+            min_value=24,
+            max_value=60,
+            parent=self
+        )
+
         self.fps_input.set_value(30)
+
         settings_grid.addWidget(self.fps_input)
-        
+
         self.resolution_input = CustomInput(
             "Resolução",
             "select",
             ["original", "4k", "1080p", "720p", "480p"],
             parent=self
         )
+
         self.resolution_input.set_value("original")
+
         settings_grid.addWidget(self.resolution_input)
-        
-        self.gpu_input = CustomInput("Usar GPU", "select", ["Sim", "Não"], parent=self)
+
+        self.gpu_input = CustomInput(
+            "Usar GPU",
+            "select",
+            ["Sim", "Não"],
+            parent=self
+        )
+
         self.gpu_input.set_value("Sim")
+
         settings_grid.addWidget(self.gpu_input)
-        
+
         settings_layout.addLayout(settings_grid)
+
         scroll_layout.addWidget(settings_frame)
-        
+
         scroll_layout.addStretch()
+
         scroll.setWidget(scroll_widget)
+
         layout.addWidget(scroll)
-        
-        # Action buttons
+
+        # Buttons
         button_layout = QHBoxLayout()
+
         button_layout.setSpacing(12)
-        
         button_layout.addStretch()
-        
-        self.clear_button = CustomButton("Limpar", primary=False)
+
+        self.clear_button = CustomButton(
+            "Limpar",
+            primary=False
+        )
+
         self.clear_button.clicked.connect(self._clear_form)
+
         button_layout.addWidget(self.clear_button)
-        
-        self.convert_button = CustomButton("Iniciar Conversão", primary=True)
-        self.convert_button.clicked.connect(self._start_conversion)
+
+        self.convert_button = CustomButton(
+            "Iniciar Conversão",
+            primary=True
+        )
+
+        self.convert_button.clicked.connect(
+            self._start_conversion
+        )
+
         button_layout.addWidget(self.convert_button)
-        
+
         layout.addLayout(button_layout)
-        
+
         self.setLayout(layout)
-    
+
     def _clear_form(self) -> None:
-        """Clear form inputs"""
+        """Clear form"""
+
         self.input_selector.set_file("")
         self.output_selector.set_file("")
+
         self.output_format_input.set_value("mp4")
         self.quality_input.set_value("medium")
         self.fps_input.set_value(30)
         self.resolution_input.set_value("original")
         self.gpu_input.set_value("Sim")
-    
+
     def _start_conversion(self) -> None:
-        """Start conversion process"""
+        """Start conversion"""
+
         input_path = self.input_selector.get_file()
         output_path = self.output_selector.get_file()
-        
+
         if not input_path:
-            QMessageBox.warning(self, "Aviso", "Selecione um arquivo de entrada")
-            return
-        
-        if not output_path:
-            QMessageBox.warning(self, "Aviso", "Selecione um caminho de saída")
-            return
-        
-        try:
-            task_id = self._conversion_controller.create_and_queue_conversion(
-                input_path=input_path,
-                output_path=output_path,
-                output_format=self.output_format_input.get_value(),
-                preset=self.quality_input.get_value(),
-                fps=int(self.fps_input.get_value()),
-                resolution=self.resolution_input.get_value(),
-                gpu_enabled=self.gpu_input.get_value() == "Sim",
+
+            QMessageBox.warning(
+                self,
+                "Aviso",
+                "Selecione um arquivo de entrada"
             )
-            
-            QMessageBox.information(self, "Sucesso", f"Conversão iniciada: {task_id}")
+
+            return
+
+        if not output_path:
+
+            QMessageBox.warning(
+                self,
+                "Aviso",
+                "Selecione um caminho de saída"
+            )
+
+            return
+
+        try:
+
+            task_id = (
+                self._conversion_controller
+                .create_and_queue_conversion(
+                    input_path=input_path,
+                    output_path=output_path,
+                    output_format=self.output_format_input.get_value(),
+                    preset=self.quality_input.get_value(),
+                    fps=int(self.fps_input.get_value()),
+                    resolution=self.resolution_input.get_value(),
+                    gpu_enabled=(
+                        self.gpu_input.get_value() == "Sim"
+                    ),
+                )
+            )
+
+            QMessageBox.information(
+                self,
+                "Sucesso",
+                f"Conversão iniciada: {task_id}"
+            )
+
             self._clear_form()
+
             self.conversion_started.emit(task_id)
-        
-        except Exception as e:
-            QMessageBox.critical(self, "Erro", f"Erro ao iniciar conversão: {str(e)}")
+
+        except Exception as error:
+
+            QMessageBox.critical(
+                self,
+                "Erro",
+                f"Erro ao iniciar conversão:\n{error}"
+            )

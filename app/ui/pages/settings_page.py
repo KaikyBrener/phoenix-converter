@@ -4,7 +4,6 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QScrollArea, QMessageBox
 )
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 
 from app.utils.constants import UIColors
