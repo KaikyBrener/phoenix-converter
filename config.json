@@ -3,131 +3,152 @@
     "name": "PHOENIX Converter",
     "version": "1.0.0",
     "author": "Phoenix Development Team",
-    "title": "PHOENIX Converter - Professional Multimedia Conversion",
-    "width": 1400,
-    "height": 900,
-    "min_width": 1000,
-    "min_height": 700,
+    "license": "MIT",
     "theme": "dark",
-    "language": "pt-BR"
+    "language": "pt-BR",
+    "window": {
+      "width": 1200,
+      "height": 800,
+      "resizable": true,
+      "fullscreen": false
+    }
   },
-  "database": {
-    "path": "phoenix.db",
-    "timeout": 30,
-    "check_same_thread": false,
-    "journal_mode": "WAL"
-  },
-  "ffmpeg": {
-    "path": "ffmpeg",
-    "timeout": 3600,
-    "log_level": "info",
-    "preset": "medium",
-    "max_threads": 4,
-    "buffer_size": 8192,
-    "gpu_enabled": true,
-    "gpu_acceleration": {
-      "nvidia": "cuda",
-      "intel": "qsv",
-      "amd": "amf"
+  "ui": {
+    "theme": {
+      "dark_mode": true,
+      "primary_color": "#FF6B35",
+      "secondary_color": "#1E1E1E",
+      "background_color": "#121212",
+      "text_color": "#FFFFFF",
+      "accent_color": "#FF6B35",
+      "border_radius": 8,
+      "animation_duration": 300
+    },
+    "sidebar": {
+      "width": 250,
+      "collapsible": true,
+      "background_color": "#1E1E1E"
     }
   },
   "conversion": {
     "max_concurrent": 2,
-    "auto_cleanup": true,
-    "temp_dir": "temp",
+    "max_queue_size": 50,
     "output_format": "mp4",
-    "video_codec": "h264",
-    "audio_codec": "aac",
-    "quality": "high",
-    "bitrate_video": "5000k",
-    "bitrate_audio": "192k",
-    "fps": 30,
-    "resolution": "original",
-    "preserve_metadata": true
+    "default_quality": "medium",
+    "timeout_seconds": 3600,
+    "retry_attempts": 3,
+    "retry_delay_seconds": 5,
+    "gpu_enabled": true,
+    "auto_cleanup": true,
+    "verify_output": true
   },
-  "performance": {
-    "queue_check_interval": 500,
-    "progress_update_interval": 1000,
-    "log_buffer_size": 1000,
-    "cache_enabled": true,
-    "cache_max_size": 104857600
+  "ffmpeg": {
+    "preset": "medium",
+    "crf": 28,
+    "audio_bitrate": "128k",
+    "video_codec": "libx264",
+    "audio_codec": "aac",
+    "gpu_acceleration": {
+      "nvidia": "cuda",
+      "intel": "qsv",
+      "amd": "amf",
+      "fallback": "cpu"
+    },
+    "presets": {
+      "youtube": {
+        "video_codec": "libx264",
+        "crf": 23,
+        "audio_bitrate": "192k",
+        "video_bitrate": "8000k",
+        "resolution": "1920x1080",
+        "fps": 30,
+        "preset": "medium"
+      },
+      "instagram": {
+        "video_codec": "libx264",
+        "crf": 25,
+        "audio_bitrate": "128k",
+        "video_bitrate": "5000k",
+        "resolution": "1080x1080",
+        "fps": 30,
+        "preset": "medium"
+      },
+      "portable": {
+        "video_codec": "libx264",
+        "crf": 28,
+        "audio_bitrate": "96k",
+        "video_bitrate": "1500k",
+        "resolution": "720x480",
+        "fps": 24,
+        "preset": "fast"
+      },
+      "hq": {
+        "video_codec": "libx265",
+        "crf": 18,
+        "audio_bitrate": "320k",
+        "video_bitrate": "20000k",
+        "resolution": "3840x2160",
+        "fps": 60,
+        "preset": "slow"
+      }
+    }
+  },
+  "database": {
+    "path": "phoenix.db",
+    "check_interval": 300,
+    "backup_enabled": true,
+    "backup_interval": 86400
   },
   "logging": {
+    "enabled": true,
     "level": "INFO",
     "format": "{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function}:{line} - {message}",
     "rotation": "500 MB",
     "retention": "7 days",
-    "compression": "zip"
+    "compression": "zip",
+    "colorize": true,
+    "diagnose": false
   },
   "security": {
-    "verify_file_integrity": true,
-    "check_disk_space": true,
-    "min_disk_space_gb": 10,
-    "blocked_extensions": [],
-    "allowed_input_formats": [
-      "mp4", "avi", "mov", "mkv", "flv", "wmv", "webm", "dav", 
-      "m4v", "mpg", "mpeg", "3gp", "3g2", "mxf", "ogv", "ts"
+    "allowed_formats": [
+      "dav",
+      "mp4",
+      "avi",
+      "mov",
+      "mkv",
+      "flv",
+      "wmv",
+      "webm",
+      "m4v",
+      "mpg",
+      "mpeg",
+      "3gp",
+      "wav",
+      "mp3",
+      "aac",
+      "flac",
+      "m4a"
     ],
-    "allowed_output_formats": [
-      "mp4", "avi", "mov", "mkv", "flv", "wmv", "webm", "m4v", "mpg"
-    ]
+    "blocked_extensions": [],
+    "validate_file_integrity": true,
+    "check_disk_space": true,
+    "min_disk_space_gb": 2,
+    "prevent_overwrite": true
   },
-  "ui": {
-    "sidebar_width": 250,
-    "animation_duration": 300,
-    "icon_size": 24,
-    "border_radius": 8,
-    "colors": {
-      "primary": "#ff7f00",
-      "primary_dark": "#cc6600",
-      "background": "#0a0a0a",
-      "surface": "#1a1a1a",
-      "surface_light": "#2a2a2a",
-      "text_primary": "#ffffff",
-      "text_secondary": "#b0b0b0",
-      "border": "#3a3a3a",
-      "success": "#00d084",
-      "warning": "#ffa500",
-      "error": "#ff4444",
-      "info": "#00a8ff"
-    }
+  "system": {
+    "temp_directory": "temp",
+    "temp_file_retention_days": 7,
+    "cleanup_on_exit": true,
+    "monitor_resources": true,
+    "max_memory_percent": 80,
+    "max_cpu_percent": 90,
+    "check_updates": false,
+    "offline_mode": true
   },
-  "presets": {
-    "youtube": {
-      "name": "YouTube",
-      "video_codec": "h264",
-      "audio_codec": "aac",
-      "bitrate_video": "8000k",
-      "bitrate_audio": "256k",
-      "fps": 30,
-      "resolution": "1920x1080"
-    },
-    "instagram": {
-      "name": "Instagram",
-      "video_codec": "h264",
-      "audio_codec": "aac",
-      "bitrate_video": "5000k",
-      "bitrate_audio": "128k",
-      "fps": 30,
-      "resolution": "1080x1350"
-    },
-    "portable": {
-      "name": "Portable",
-      "video_codec": "h264",
-      "audio_codec": "aac",
-      "bitrate_video": "2500k",
-      "bitrate_audio": "128k",
-      "fps": 24,
-      "resolution": "1280x720"
-    },
-    "hq": {
-      "name": "High Quality",
-      "video_codec": "h265",
-      "audio_codec": "aac",
-      "bitrate_video": "15000k",
-      "bitrate_audio": "320k",
-      "fps": 60,
-      "resolution": "3840x2160"
-    }
+  "export": {
+    "default_format": "mp4",
+    "default_quality": "medium",
+    "include_metadata": true,
+    "preserve_original": true
   }
 }
