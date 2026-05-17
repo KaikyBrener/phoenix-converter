@@ -4,8 +4,7 @@ import uuid
 from typing import Optional, Callable, Dict
 from pathlib import Path
 
-from app.models.conversion_model import ConversionTask, ConversionHistory
-from app.models.queue_model import QueueItem
+from app.models.conversion_model import ConversionTask
 from app.utils.constants import ConversionState
 from app.utils.validators import (
     validate_input_file,
@@ -32,6 +31,13 @@ class ConversionService:
             cls._instance = super().__new__(cls)
         return cls._instance
     
+    def _normalize_output_path(self, output_path: str, output_format: str) -> str:
+        """Ensure output path has correct extension"""
+        path = Path(output_path)
+        if path.suffix == "":
+            return str(path.with_suffix(f".{output_format}"))
+        return output_path
+    
     def create_conversion_task(
         self,
         input_path: str,
@@ -47,6 +53,8 @@ class ConversionService:
         gpu_enabled: bool = True,
     ) -> ConversionTask:
         """Create conversion task with validation"""
+        output_path = self._normalize_output_path(output_path, output_format)
+        
         # Validate input file
         is_valid, error = validate_input_file(input_path)
         if not is_valid:

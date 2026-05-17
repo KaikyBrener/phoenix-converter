@@ -17,6 +17,7 @@ from app.ui.pages.conversion_page import ConversionPage
 from app.ui.pages.dashboard_page import DashboardPage
 from app.ui.pages.settings_page import SettingsPage
 from app.services.logging_service import LoggingService
+from app.workers.queue_worker import QueueWorker
 
 
 class MainWindow(QMainWindow):
@@ -27,6 +28,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._logger = LoggingService.get_logger()
         self._theme_manager = ThemeManager()
+        self._queue_worker = None
         
         self.setWindowTitle("PHOENIX Converter")
         self.setGeometry(100, 100, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
@@ -36,6 +38,7 @@ class MainWindow(QMainWindow):
         self._theme_manager.apply_theme(self._get_app())
         
         self._setup_ui()
+        self._start_queue_worker()
         self._logger.info("Application started")
     
     def _get_app(self):
@@ -73,6 +76,15 @@ class MainWindow(QMainWindow):
         
         # Connect signals
         self.conversion_page.conversion_started.connect(self._on_conversion_started)
+    
+    def _start_queue_worker(self) -> None:
+        """Start the queue worker thread"""
+        if self._queue_worker is None:
+            self._queue_worker = QueueWorker()
+            self._queue_worker.task_started.connect(self._on_task_started)
+            self._queue_worker.task_progress.connect(self._on_task_progress)
+            self._queue_worker.task_finished.connect(self._on_task_finished)
+            self._queue_worker.start()
     
     def _create_sidebar(self) -> QFrame:
         """Create sidebar navigation"""
@@ -202,3 +214,21 @@ class MainWindow(QMainWindow):
     def _on_conversion_started(self, task_id: str) -> None:
         """Handle conversion started signal"""
         self._logger.info(f"Conversion started: {task_id}")
+        self.conversion_page.update_status("Na fila")
+    
+    def _on_task_started(self, task_id: str) -> None:
+        """Handle task started in worker"""
+        self._logger.info(f"Task processing: {task_id}")
+        self.conversion_page.update_status("Convertendo...")
+    
+    def _on_task_progress(self, task_id: str, progress: float) -> None:
+        """Handle task progress updates"""
+        self.conversion_page.update_progress(progress)
+    
+    def _on_task_finished(self, task_id: str, success: bool, message: str) -> None:
+        """Handle task completion"""
+        if success:
+            self.conversion_page.update_status("Finalizado")
+        else:
+            self.conversion_page.update_status(f"Erro: {message}")
+        self._logger.info(f"Task finished {task_id}: {message}")

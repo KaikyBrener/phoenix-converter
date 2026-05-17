@@ -3,13 +3,12 @@
 import subprocess
 import json
 from pathlib import Path
-from typing import Optional, Callable, Dict, List, Tuple
+from typing import Optional, Callable, Dict, Tuple
 import re
 
 from app.utils.exceptions import (
     FFmpegException,
     FileValidationException,
-    ProcessException,
     TimeoutException,
 )
 from app.utils.constants import (
@@ -113,6 +112,54 @@ class FFmpegService:
             self._logger.error(f"Erro ao obter duração: {e}")
             return None
     
+    def _run_ffmpeg_with_progress(
+        self,
+        cmd: list,
+        duration: Optional[float],
+        progress_callback: Optional[Callable[[float], None]] = None,
+    ) -> Tuple[bool, str]:
+        """Run FFmpeg command and capture progress"""
+        process = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+            bufsize=FFMPEG_BUFFER_SIZE,
+        )
+        
+        time_pattern = re.compile(r"time=(\d+):(\d+):(\d+\.\d+)")
+        stderr_lines = []
+        last_progress = 0.0
+        
+        try:
+            while True:
+                line = process.stderr.readline()
+                if line == '' and process.poll() is not None:
+                    break
+                if line:
+                    stderr_lines.append(line)
+                    match = time_pattern.search(line)
+                    if match and duration and progress_callback:
+                        hours, minutes, seconds = match.groups()
+                        elapsed = (int(hours) * 3600) + (int(minutes) * 60) + float(seconds)
+                        progress = min(100.0, (elapsed / duration) * 100.0)
+                        if progress >= last_progress:
+                            progress_callback(progress)
+                            last_progress = progress
+            
+            returncode = process.wait(timeout=FFMPEG_TIMEOUT)
+            if returncode != 0:
+                return False, "".join(stderr_lines[-20:]).strip()
+            
+            if progress_callback:
+                progress_callback(100.0)
+            
+            return True, "Conversão concluída com sucesso"
+        
+        except subprocess.TimeoutExpired:
+            process.kill()
+            return False, "Conversão expirou por timeout"
+    
     def convert(
         self,
         input_path: str,
@@ -131,9 +178,14 @@ class FFmpegService:
         if not Path(input_path).exists():
             raise FileValidationException(f"Arquivo de entrada não encontrado: {input_path}")
         
+        output_path_obj = Path(output_path)
+        output_path_obj.parent.mkdir(parents=True, exist_ok=True)
+        
         try:
+            duration = self.get_duration(input_path)
+            
             # Build FFmpeg command
-            cmd = [FFMPEG_EXECUTABLE, '-i', input_path]
+            cmd = [FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y', '-i', input_path]
             
             # Add video codec
             cmd.extend(['-vcodec', gpu_acceleration.get('vcodec', codec_video) if gpu_acceleration else codec_video])
@@ -148,44 +200,38 @@ class FFmpegService:
             cmd.extend(['-acodec', gpu_acceleration.get('acodec', codec_audio) if gpu_acceleration else codec_audio])
             cmd.extend(['-b:a', bitrate_audio])
             
-            # Add output path with overwrite flag
-            cmd.extend(['-y', output_path])
+            cmd.append(str(output_path_obj))
             
-            # Add logging
-            cmd.insert(1, '-loglevel')
-            cmd.insert(2, FFMPEG_LOG_LEVEL)
-            
-            # Start process
-            process = subprocess.Popen(
+            success, message = self._run_ffmpeg_with_progress(
                 cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                universal_newlines=True,
-                bufsize=FFMPEG_BUFFER_SIZE,
+                duration,
+                progress_callback,
             )
             
-            # Get duration for progress calculation
-            try:
-                duration = self.get_duration(input_path)
-            except:
-                duration = None
+            # Fallback for .dav if needed
+            if not success and input_path.lower().endswith('.dav'):
+                self._logger.warning("Falha na conversão DAV, tentando fallback re-encode")
+                fallback_cmd = [
+                    FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y',
+                    '-fflags', '+genpts', '-i', input_path,
+                    '-map', '0:v:0', '-map', '0:a?',
+                    '-c:v', 'libx264', '-preset', 'medium',
+                    '-c:a', 'aac', '-b:a', bitrate_audio,
+                    '-r', str(fps),
+                    '-max_muxing_queue_size', '1024',
+                    str(output_path_obj),
+                ]
+                success, message = self._run_ffmpeg_with_progress(
+                    fallback_cmd,
+                    duration,
+                    progress_callback,
+                )
             
-            # Process output
-            try:
-                _, stderr = process.communicate(timeout=FFMPEG_TIMEOUT)
-                
-                if process.returncode != 0:
-                    return False, f"Erro FFmpeg: {stderr}"
-                
-                # Call progress callback if conversion completed
-                if progress_callback:
-                    progress_callback(100.0)
-                
-                return True, "Conversão concluída com sucesso"
+            if success:
+                if not output_path_obj.exists() or output_path_obj.stat().st_size == 0:
+                    return False, "Arquivo de saída não foi criado"
             
-            except subprocess.TimeoutExpired:
-                process.kill()
-                return False, "Conversão expirou por timeout"
+            return success, message
         
         except Exception as e:
             self._logger.error(f"Erro na conversão: {e}")
