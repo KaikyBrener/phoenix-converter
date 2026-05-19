@@ -90,23 +90,32 @@ class DashboardPage(QWidget):
     def _load_history(self) -> None:
         """Load conversion history"""
         try:
-            conversions = self._dashboard_controller.get_conversion_history(days=30, limit=100)
+            conversions = self._dashboard_controller.get_conversion_history(
+                days=30,
+                limit=100
+            )
             
             self.table.setRowCount(len(conversions))
             
             for row, conversion in enumerate(conversions):
                 # Input file
-                input_item = QTableWidgetItem(conversion.get('input_path', '').split('/')[-1])
+                input_item = QTableWidgetItem(
+                    conversion.get('input_path', '').split('/')[-1]
+                )
                 input_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 0, input_item)
                 
                 # Output file
-                output_item = QTableWidgetItem(conversion.get('output_path', '').split('/')[-1])
+                output_item = QTableWidgetItem(
+                    conversion.get('output_path', '').split('/')[-1]
+                )
                 output_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 1, output_item)
                 
                 # State
-                state_item = QTableWidgetItem(conversion.get('state', 'unknown').upper())
+                state_item = QTableWidgetItem(
+                    conversion.get('state', 'unknown').upper()
+                )
                 state_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 2, state_item)
                 
