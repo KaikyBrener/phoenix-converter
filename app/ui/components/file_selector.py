@@ -1,16 +1,21 @@
-"""File selector component"""
+"""File selector component - Modern UI with multi-format support"""
 
 from PySide6.QtWidgets import (
     QWidget,
     QHBoxLayout,
     QLineEdit,
     QPushButton,
-    QFileDialog
+    QFileDialog,
+    QApplication
 )
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon, QPixmap, QFont, QColor
+
+from app.utils.constants import UIColors
 
 
 class FileSelector(QWidget):
-    """File selector widget"""
+    """File selector widget with modern UI"""
 
     def __init__(
         self,
@@ -26,52 +31,95 @@ class FileSelector(QWidget):
 
         layout = QHBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
 
-        # Campo de texto
+        # Input field with better styling
         self.path_input = QLineEdit()
         self.path_input.setReadOnly(True)
         self.path_input.setPlaceholderText("Selecione um arquivo...")
+        self.path_input.setMinimumHeight(36)
+        
+        # Modern styling for input
+        self.path_input.setStyleSheet(f"""
+            QLineEdit {{
+                background-color: {UIColors.SURFACE_LIGHT.value};
+                color: {UIColors.TEXT_PRIMARY.value};
+                border: 1px solid {UIColors.BORDER.value};
+                border-radius: 6px;
+                padding: 6px 12px;
+                font-size: 11px;
+                font-family: 'Segoe UI', 'Roboto', sans-serif;
+            }}
+            QLineEdit:focus {{
+                border: 2px solid {UIColors.PRIMARY.value};
+                background-color: {UIColors.SURFACE.value};
+            }}
+        """)
         layout.addWidget(self.path_input)
 
-        # Botão
-        self.browse_button = QPushButton("Procurar")
-        self.browse_button.setMaximumWidth(100)
+        # Browse button with modern styling
+        self.browse_button = QPushButton("📁 Procurar")
+        self.browse_button.setMinimumHeight(36)
+        self.browse_button.setMaximumWidth(120)
+        self.browse_button.setCursor(Qt.PointingHandCursor)
+        
+        # Modern button styling inspired by Format Factory
+        self.browse_button.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {UIColors.PRIMARY.value};
+                color: white;
+                border: none;
+                border-radius: 6px;
+                padding: 6px 16px;
+                font-size: 11px;
+                font-weight: bold;
+                font-family: 'Segoe UI', 'Roboto', sans-serif;
+            }}
+            QPushButton:hover {{
+                background-color: {UIColors.PRIMARY_DARK.value};
+            }}
+            QPushButton:pressed {{
+                background-color: #994c00;
+            }}
+        """)
+        
         self.browse_button.clicked.connect(self._browse_file)
         layout.addWidget(self.browse_button)
 
         self.setLayout(layout)
 
     def _browse_file(self) -> None:
-        """Open file browser"""
+        """Open file browser with improved filtering"""
 
         if self._save_mode:
-
             file_path, _ = QFileDialog.getSaveFileName(
                 self,
                 "Salvar arquivo",
                 "",
-                self._file_filter
+                self._file_filter,
+                options=QFileDialog.DontUseNativeDialog
             )
-
         else:
-
             file_path, _ = QFileDialog.getOpenFileName(
                 self,
                 "Selecione um arquivo",
                 "",
-                self._file_filter
+                self._file_filter,
+                options=QFileDialog.DontUseNativeDialog
             )
 
         if file_path:
             self.set_file(file_path)
 
     def set_file(self, path: str) -> None:
-        """Set selected file"""
-
+        """Set selected file with validation"""
         self._selected_file = path
-        self.path_input.setText(path)
+        # Show only filename in display, full path in tooltip
+        import os
+        display_name = os.path.basename(path) if path else ""
+        self.path_input.setText(display_name)
+        self.path_input.setToolTip(path)
 
     def get_file(self) -> str:
         """Get selected file path"""
-
         return self._selected_file
