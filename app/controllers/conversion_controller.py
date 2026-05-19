@@ -5,7 +5,7 @@ from PySide6.QtCore import QObject, Signal
 
 from app.models.conversion_model import ConversionTask
 from app.services.conversion_service import ConversionService
-from app.services.queue_service import QueueService
+from app.services.state_manager import ConversionStateManager
 from app.repositories.conversion_repository import ConversionRepository
 from app.database.database_manager import DatabaseManager
 from app.utils.exceptions import ConversionException
@@ -24,7 +24,7 @@ class ConversionController(QObject):
         """Initialize conversion controller"""
         super().__init__()
         self._conversion_service = ConversionService()
-        self._queue_service = QueueService()
+        self._state_manager = ConversionStateManager()
         self._db_manager = DatabaseManager()
         self._conversion_repo = ConversionRepository(self._db_manager.get_connection())
         self._logger = LoggingService.get_logger()
@@ -47,7 +47,7 @@ class ConversionController(QObject):
             )
             
             # Add to queue
-            queue_item = self._queue_service.add_to_queue(task)
+            queue_item = self._state_manager.add_to_queue(task)
             
             # Save to history
             from app.models.conversion_model import ConversionHistory
@@ -74,7 +74,7 @@ class ConversionController(QObject):
     
     def get_conversion_status(self, task_id: str) -> dict:
         """Get conversion status"""
-        queue_items = self._queue_service.get_all_items()
+        queue_items = self._state_manager.get_all_items()
         for item in queue_items:
             if item.task_id == task_id:
                 return {
@@ -88,7 +88,7 @@ class ConversionController(QObject):
     def cancel_conversion(self, task_id: str) -> bool:
         """Cancel ongoing conversion"""
         try:
-            self._queue_service.mark_failed(task_id, "Cancelado pelo usuário")
+            self._state_manager.mark_cancelled(task_id)
             self._logger.info(f"Conversion cancelled: {task_id}")
             return True
         except Exception as e:
@@ -97,4 +97,4 @@ class ConversionController(QObject):
     
     def get_queue_status(self) -> dict:
         """Get queue status"""
-        return self._queue_service.get_queue_status()
+        return self._state_manager.get_queue_status()

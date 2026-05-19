@@ -4,7 +4,16 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFont
 
-from app.utils.constants import UIColors
+class PremiumColors:
+    BACKGROUND = "#0f1115"
+    SURFACE = "#161A21"
+    SURFACE_LIGHT = "#1A1F28"
+    CARDS = "#1E232B"
+    BORDER = "#2B313C"
+    PRIMARY = "#FF8A00"
+    PRIMARY_DARK = "#e07900"
+    TEXT_PRIMARY = "#E6E7EA"
+    TEXT_SECONDARY = "#A0A4AE"
 
 
 class ThemeManager:
@@ -19,76 +28,100 @@ class ThemeManager:
     
     def __init__(self):
         """Initialize theme manager"""
-        self._current_theme = "dark"
-        self._qss_content = self._load_dark_theme()
+        self._current_theme = "premium_dark"
+        self._qss_content = self._load_premium_dark_theme()
     
-    def _load_dark_theme(self) -> str:
-        """Load dark theme QSS"""
+    def _load_premium_dark_theme(self) -> str:
+        """Load premium dark theme QSS"""
         return f"""
             * {{
-                background-color: {UIColors.BACKGROUND.value};
-                color: {UIColors.TEXT_PRIMARY.value};
+                background-color: {PremiumColors.BACKGROUND};
+                color: {PremiumColors.TEXT_PRIMARY};
                 border: none;
+                font-family: 'Segoe UI', Arial, sans-serif;
             }}
             
             QMainWindow {{
-                background-color: {UIColors.BACKGROUND.value};
+                background-color: {PremiumColors.BACKGROUND};
             }}
             
             QWidget {{
-                background-color: {UIColors.BACKGROUND.value};
-                color: {UIColors.TEXT_PRIMARY.value};
+                background-color: transparent;
+                color: {PremiumColors.TEXT_PRIMARY};
             }}
             
+            /* Frames and Cards */
             QFrame {{
-                background-color: {UIColors.SURFACE.value};
-                border: 1px solid {UIColors.BORDER.value};
-                border-radius: 8px;
+                background-color: {PremiumColors.CARDS};
+                border: 1px solid {PremiumColors.BORDER};
+                border-radius: 10px;
             }}
             
             QLabel {{
                 background-color: transparent;
-                color: {UIColors.TEXT_PRIMARY.value};
+                color: {PremiumColors.TEXT_PRIMARY};
             }}
             
+            /* Buttons */
             QPushButton {{
-                background-color: {UIColors.PRIMARY.value};
-                color: {UIColors.TEXT_PRIMARY.value};
-                border: none;
-                border-radius: 6px;
-                padding: 8px 16px;
+                background-color: {PremiumColors.SURFACE};
+                color: {PremiumColors.TEXT_PRIMARY};
+                border: 1px solid {PremiumColors.BORDER};
+                border-radius: 8px;
+                padding: 10px 18px;
                 font-weight: bold;
-                font-size: 12px;
+                font-size: 13px;
             }}
             
             QPushButton:hover {{
-                background-color: {UIColors.PRIMARY_DARK.value};
+                background-color: {PremiumColors.CARDS};
+                border: 1px solid {PremiumColors.PRIMARY};
+                color: {PremiumColors.PRIMARY};
             }}
             
             QPushButton:pressed {{
-                background-color: {UIColors.PRIMARY_DARK.value};
+                background-color: {PremiumColors.PRIMARY_DARK};
+                color: white;
             }}
             
+            QPushButton#primary_button {{
+                background-color: {PremiumColors.PRIMARY};
+                color: #ffffff;
+                border: none;
+            }}
+            
+            QPushButton#primary_button:hover {{
+                background-color: {PremiumColors.PRIMARY_DARK};
+                border: none;
+            }}
+            
+            /* Inputs */
             QLineEdit, QTextEdit {{
-                background-color: {UIColors.SURFACE_LIGHT.value};
-                color: {UIColors.TEXT_PRIMARY.value};
-                border: 1px solid {UIColors.BORDER.value};
-                border-radius: 6px;
-                padding: 8px;
-                font-size: 12px;
+                background-color: {PremiumColors.SURFACE};
+                color: {PremiumColors.TEXT_PRIMARY};
+                border: 1px solid {PremiumColors.BORDER};
+                border-radius: 8px;
+                padding: 10px;
+                font-size: 13px;
             }}
             
             QLineEdit:focus, QTextEdit:focus {{
-                border: 2px solid {UIColors.PRIMARY.value};
+                border: 1px solid {PremiumColors.PRIMARY};
+                background-color: {PremiumColors.CARDS};
             }}
             
+            /* ComboBox */
             QComboBox {{
-                background-color: {UIColors.SURFACE_LIGHT.value};
-                color: {UIColors.TEXT_PRIMARY.value};
-                border: 1px solid {UIColors.BORDER.value};
-                border-radius: 6px;
-                padding: 6px;
-                font-size: 12px;
+                background-color: {PremiumColors.SURFACE};
+                color: {PremiumColors.TEXT_PRIMARY};
+                border: 1px solid {PremiumColors.BORDER};
+                border-radius: 8px;
+                padding: 8px 12px;
+                font-size: 13px;
+            }}
+            
+            QComboBox:hover {{
+                border: 1px solid {PremiumColors.PRIMARY};
             }}
             
             QComboBox::drop-down {{
@@ -96,64 +129,58 @@ class ThemeManager:
                 border: none;
             }}
             
-            QListWidget {{
-                background-color: {UIColors.SURFACE.value};
-                color: {UIColors.TEXT_PRIMARY.value};
-                border: 1px solid {UIColors.BORDER.value};
-                border-radius: 6px;
+            QComboBox QAbstractItemView {{
+                background-color: {PremiumColors.CARDS};
+                border: 1px solid {PremiumColors.BORDER};
+                selection-background-color: {PremiumColors.PRIMARY};
+                selection-color: white;
             }}
             
-            QListWidget::item:selected {{
-                background-color: {UIColors.PRIMARY.value};
-            }}
-            
+            /* Progress Bar */
             QProgressBar {{
-                background-color: {UIColors.SURFACE_LIGHT.value};
-                border: 1px solid {UIColors.BORDER.value};
-                border-radius: 6px;
-                height: 24px;
+                background-color: {PremiumColors.SURFACE};
+                color: transparent;
+                border: 1px solid {PremiumColors.BORDER};
+                border-radius: 8px;
+                height: 18px;
+                text-align: center;
             }}
             
             QProgressBar::chunk {{
-                background-color: {UIColors.PRIMARY.value};
-                border-radius: 4px;
+                background-color: {PremiumColors.PRIMARY};
+                border-radius: 7px;
             }}
             
+            /* ScrollBar */
             QScrollBar:vertical {{
-                background-color: {UIColors.SURFACE.value};
-                width: 12px;
-                border-radius: 6px;
+                background-color: transparent;
+                width: 10px;
+                margin: 0px;
+                border-radius: 5px;
             }}
             
             QScrollBar::handle:vertical {{
-                background-color: {UIColors.BORDER.value};
-                border-radius: 6px;
-                min-height: 20px;
+                background-color: {PremiumColors.BORDER};
+                min-height: 30px;
+                border-radius: 5px;
             }}
             
             QScrollBar::handle:vertical:hover {{
-                background-color: {UIColors.TEXT_SECONDARY.value};
+                background-color: {PremiumColors.TEXT_SECONDARY};
             }}
             
-            QTabBar::tab {{
-                background-color: {UIColors.SURFACE.value};
-                color: {UIColors.TEXT_SECONDARY.value};
-                padding: 8px 16px;
-                border: none;
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
+                height: 0px;
             }}
             
-            QTabBar::tab:selected {{
-                background-color: {UIColors.PRIMARY.value};
-                color: {UIColors.TEXT_PRIMARY.value};
-                border-bottom: 3px solid {UIColors.PRIMARY.value};
-            }}
-            
+            /* Tooltips */
             QToolTip {{
-                background-color: {UIColors.SURFACE_LIGHT.value};
-                color: {UIColors.TEXT_PRIMARY.value};
-                border: 1px solid {UIColors.BORDER.value};
-                border-radius: 4px;
-                padding: 4px 8px;
+                background-color: {PremiumColors.CARDS};
+                color: {PremiumColors.TEXT_PRIMARY};
+                border: 1px solid {PremiumColors.PRIMARY};
+                border-radius: 6px;
+                padding: 6px;
+                font-size: 12px;
             }}
         """
     
@@ -165,3 +192,7 @@ class ThemeManager:
         """Apply theme to application"""
         app.setStyle('Fusion')
         app.setStyleSheet(self.get_qss())
+        
+        # Set a default global font
+        default_font = QFont("Segoe UI", 10)
+        app.setFont(default_font)

@@ -25,7 +25,7 @@ class CustomInput(QWidget):
         
         layout = QVBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
+        layout.setSpacing(6)
         
         # Label
         self.label = QLabel(label)
@@ -54,6 +54,9 @@ class CustomInput(QWidget):
         else:
             self.input = QLineEdit()
         
+        # Set minimum height for consistency
+        self.input.setMinimumHeight(42)
+        
         # Apply styling
         if hasattr(self.input, 'setStyleSheet'):
             self.input.setStyleSheet(f"""
@@ -61,8 +64,9 @@ class CustomInput(QWidget):
                 color: {UIColors.TEXT_PRIMARY.value};
                 border: 1px solid {UIColors.BORDER.value};
                 border-radius: 6px;
-                padding: 6px;
+                padding: 8px 12px;
                 font-size: 11px;
+                selection-background-color: {UIColors.PRIMARY.value};
             """)
         
         layout.addWidget(self.input)

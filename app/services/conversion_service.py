@@ -2,6 +2,7 @@
 
 import uuid
 from typing import Optional, Callable, Dict
+import threading
 from pathlib import Path
 
 from app.models.conversion_model import ConversionTask
@@ -96,6 +97,8 @@ class ConversionService:
         self,
         task: ConversionTask,
         progress_callback: Optional[Callable[[float], None]] = None,
+        cancel_event: Optional['threading.Event'] = None,
+        pause_event: Optional['threading.Event'] = None,
     ) -> tuple[bool, str]:
         """Start conversion process"""
         try:
@@ -116,6 +119,8 @@ class ConversionService:
                 resolution=task.resolution if task.resolution != 'original' else None,
                 progress_callback=progress_callback,
                 gpu_acceleration=gpu_params,
+                cancel_event=cancel_event,
+                pause_event=pause_event,
             )
             
             return success, message

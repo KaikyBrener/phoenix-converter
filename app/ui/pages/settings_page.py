@@ -31,7 +31,7 @@ class SettingsPage(QWidget):
         layout.setContentsMargins(24, 24, 24, 24)
         
         # Title
-        title = QLabel("Configurações")
+        title = QLabel("⚙️ Configurações")
         title_font = QFont()
         title_font.setPointSize(18)
         title_font.setBold(True)
@@ -47,6 +47,10 @@ class SettingsPage(QWidget):
                 background-color: {UIColors.BACKGROUND.value};
                 border: none;
             }}
+            QScrollBar:vertical {{
+                background-color: {UIColors.SURFACE.value};
+                width: 12px;
+            }}
         """)
         
         scroll_widget = QWidget()
@@ -54,7 +58,7 @@ class SettingsPage(QWidget):
         scroll_layout.setSpacing(16)
         
         # Conversion settings frame
-        conversion_frame = self._create_settings_frame("Conversão")
+        conversion_frame = self._create_settings_frame("🎬 Conversão")
         conversion_layout = conversion_frame.layout()
         
         self.max_concurrent = CustomInput(
@@ -93,7 +97,7 @@ class SettingsPage(QWidget):
         scroll_layout.addWidget(conversion_frame)
         
         # UI settings frame
-        ui_frame = self._create_settings_frame("Interface")
+        ui_frame = self._create_settings_frame("🎨 Interface")
         ui_layout = ui_frame.layout()
         
         self.theme = CustomInput(
@@ -123,7 +127,7 @@ class SettingsPage(QWidget):
         scroll_layout.addWidget(ui_frame)
         
         # Log settings frame
-        log_frame = self._create_settings_frame("Logs")
+        log_frame = self._create_settings_frame("📝 Logs")
         log_layout = log_frame.layout()
         
         self.log_level = CustomInput(

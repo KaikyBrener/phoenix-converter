@@ -16,20 +16,20 @@ from app.utils.file_utils import format_file_size
 
 class DashboardPage(QWidget):
     """Dashboard page showing conversion history"""
-    
+
     def __init__(self, parent=None):
         """Initialize dashboard page"""
         super().__init__(parent)
         self._dashboard_controller = DashboardController()
         self._setup_ui()
         self._load_history()
-    
+
     def _setup_ui(self) -> None:
         """Setup dashboard page UI"""
         layout = QVBoxLayout()
         layout.setSpacing(16)
         layout.setContentsMargins(24, 24, 24, 24)
-        
+
         # Title
         title = QLabel("Histórico de Conversões")
         title_font = QFont()
@@ -38,17 +38,17 @@ class DashboardPage(QWidget):
         title.setFont(title_font)
         title.setStyleSheet(f"color: {UIColors.TEXT_PRIMARY.value};")
         layout.addWidget(title)
-        
+
         # Controls
         control_layout = QHBoxLayout()
         control_layout.addStretch()
-        
+
         self.refresh_button = CustomButton("Atualizar", primary=False)
         self.refresh_button.clicked.connect(self._load_history)
         control_layout.addWidget(self.refresh_button)
-        
+
         layout.addLayout(control_layout)
-        
+
         # Table
         self.table = QTableWidget()
         self.table.setColumnCount(7)
@@ -61,7 +61,7 @@ class DashboardPage(QWidget):
             "Data",
             "Duração"
         ])
-        
+
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.table.setStyleSheet(f"""
@@ -82,11 +82,11 @@ class DashboardPage(QWidget):
                 border: none;
             }}
         """)
-        
+
         layout.addWidget(self.table)
-        
+
         self.setLayout(layout)
-    
+
     def _load_history(self) -> None:
         """Load conversion history"""
         try:
@@ -94,9 +94,13 @@ class DashboardPage(QWidget):
                 days=30,
                 limit=100
             )
+<<<<<<< HEAD
             
+=======
+
+>>>>>>> b929fa8 (Fix errors)
             self.table.setRowCount(len(conversions))
-            
+
             for row, conversion in enumerate(conversions):
                 # Input file
                 input_item = QTableWidgetItem(
@@ -104,40 +108,40 @@ class DashboardPage(QWidget):
                 )
                 input_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 0, input_item)
-                
+
                 # Output file
                 output_item = QTableWidgetItem(
                     conversion.get('output_path', '').split('/')[-1]
                 )
                 output_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 1, output_item)
-                
+
                 # State
                 state_item = QTableWidgetItem(
                     conversion.get('state', 'unknown').upper()
                 )
                 state_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 2, state_item)
-                
+
                 # Progress
                 progress = conversion.get('progress', 0)
                 progress_item = QTableWidgetItem(f"{progress:.1f}%")
                 progress_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 3, progress_item)
-                
+
                 # Output size
                 size = conversion.get('file_size_output', 0)
                 size_item = QTableWidgetItem(format_file_size(size))
                 size_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 4, size_item)
-                
+
                 # Date
                 created_at = conversion.get('created_at', '')
                 date_str = created_at[:10] if created_at else ''
                 date_item = QTableWidgetItem(date_str)
                 date_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 5, date_item)
-                
+
                 # Duration
                 duration = conversion.get('duration_seconds', 0)
                 if duration:

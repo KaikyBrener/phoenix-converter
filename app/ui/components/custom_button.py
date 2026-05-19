@@ -13,7 +13,8 @@ class CustomButton(QPushButton):
     def __init__(self, text: str, parent=None, primary: bool = True):
         """Initialize custom button"""
         super().__init__(text, parent)
-        self.setMinimumHeight(40)
+        self.setMinimumHeight(42)
+        self.setMinimumWidth(100)
         self.setCursor(Qt.PointingHandCursor)
         
         font = QFont()
@@ -28,15 +29,20 @@ class CustomButton(QPushButton):
                     color: white;
                     border: none;
                     border-radius: 6px;
-                    padding: 8px 16px;
+                    padding: 10px 20px;
                     font-weight: bold;
-                    font-size: 12px;
+                    font-size: 11px;
+                    outline: none;
                 }}
                 QPushButton:hover {{
                     background-color: {UIColors.PRIMARY_DARK.value};
                 }}
                 QPushButton:pressed {{
                     background-color: {UIColors.PRIMARY_DARK.value};
+                    padding: 11px 19px;
+                }}
+                QPushButton:focus {{
+                    outline: 2px solid {UIColors.PRIMARY.value};
                 }}
             """)
         else:
@@ -46,14 +52,20 @@ class CustomButton(QPushButton):
                     color: {UIColors.TEXT_PRIMARY.value};
                     border: 1px solid {UIColors.BORDER.value};
                     border-radius: 6px;
-                    padding: 8px 16px;
+                    padding: 10px 20px;
                     font-weight: bold;
-                    font-size: 12px;
+                    font-size: 11px;
+                    outline: none;
                 }}
                 QPushButton:hover {{
                     background-color: {UIColors.SURFACE.value};
+                    border: 1px solid {UIColors.PRIMARY.value};
                 }}
                 QPushButton:pressed {{
                     background-color: {UIColors.SURFACE.value};
+                    padding: 11px 19px;
+                }}
+                QPushButton:focus {{
+                    border: 1px solid {UIColors.PRIMARY.value};
                 }}
             """)

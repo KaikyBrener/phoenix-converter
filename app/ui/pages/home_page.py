@@ -29,7 +29,7 @@ class HomePage(QWidget):
         # Header
         header_layout = QHBoxLayout()
         
-        title = QLabel("PHOENIX Converter")
+        title = QLabel("🏠 PHOENIX Converter")
         title_font = QFont()
         title_font.setPointSize(28)
         title_font.setBold(True)
@@ -98,7 +98,7 @@ class HomePage(QWidget):
         info_layout.addWidget(desc_label)
         
         # Features
-        features_label = QLabel("Recursos:")
+        features_label = QLabel("✨ Recursos:")
         features_font = QFont()
         features_font.setBold(True)
         features_label.setFont(features_font)
@@ -130,12 +130,17 @@ class HomePage(QWidget):
                 background-color: {UIColors.SURFACE_LIGHT.value};
                 border: 1px solid {UIColors.BORDER.value};
                 border-radius: 6px;
-                padding: 12px;
+                padding: 16px;
+            }}
+            QFrame:hover {{
+                border: 1px solid {UIColors.PRIMARY.value};
+                background-color: {UIColors.SURFACE.value};
             }}
         """)
         
         layout = QVBoxLayout(frame)
-        layout.setSpacing(4)
+        layout.setSpacing(8)
+        layout.setContentsMargins(0, 0, 0, 0)
         
         title_label = QLabel(title)
         title_font = QFont()
@@ -151,7 +156,7 @@ class HomePage(QWidget):
         value_label.setFont(value_font)
         value_label.setStyleSheet(f"color: {UIColors.PRIMARY.value};")
         layout.addWidget(value_label)
-        
+
         frame.value_label = value_label
         return frame
     

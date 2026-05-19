@@ -8,16 +8,19 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QIcon, QFont
 
 from app.utils.constants import (
-    UIColors, SIDEBAR_WIDTH, DEFAULT_WINDOW_WIDTH,
+    SIDEBAR_WIDTH, DEFAULT_WINDOW_WIDTH,
     DEFAULT_WINDOW_HEIGHT, ICON_SIZE_LARGE
 )
-from app.ui.themes.theme_manager import ThemeManager
+from app.ui.themes.theme_manager import ThemeManager, PremiumColors
 from app.ui.pages.home_page import HomePage
 from app.ui.pages.conversion_page import ConversionPage
 from app.ui.pages.dashboard_page import DashboardPage
 from app.ui.pages.settings_page import SettingsPage
 from app.services.logging_service import LoggingService
 from app.workers.queue_worker import QueueWorker
+from app.services.state_manager import ConversionStateManager
+from app.services.notification_service import NotificationService
+from app.ui.components.system_monitor import SystemMonitor
 
 
 class MainWindow(QMainWindow):
@@ -37,8 +40,18 @@ class MainWindow(QMainWindow):
         # Apply theme
         self._theme_manager.apply_theme(self._get_app())
         
+        # Initialize services
+        self._notification_service = NotificationService()
+        self._notification_service.initialize(self)
+        self._state_manager = ConversionStateManager()
+        
         self._setup_ui()
         self._start_queue_worker()
+        
+        # Connect to State Manager instead of Worker
+        self._state_manager.progress_updated.connect(self._on_task_progress)
+        self._state_manager.state_changed.connect(self._on_state_changed)
+        
         self._logger.info("Application started")
     
     def _get_app(self):
@@ -78,12 +91,9 @@ class MainWindow(QMainWindow):
         self.conversion_page.conversion_started.connect(self._on_conversion_started)
     
     def _start_queue_worker(self) -> None:
-        """Start the queue worker thread"""
+        """Start the queue worker thread (Scheduler)"""
         if self._queue_worker is None:
             self._queue_worker = QueueWorker()
-            self._queue_worker.task_started.connect(self._on_task_started)
-            self._queue_worker.task_progress.connect(self._on_task_progress)
-            self._queue_worker.task_finished.connect(self._on_task_finished)
             self._queue_worker.start()
     
     def _create_sidebar(self) -> QFrame:
@@ -92,32 +102,33 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(SIDEBAR_WIDTH)
         sidebar.setStyleSheet(f"""
             QFrame {{
-                background-color: {UIColors.SURFACE.value};
-                border-right: 1px solid {UIColors.BORDER.value};
+                background-color: {PremiumColors.SURFACE};
+                border-right: 1px solid {PremiumColors.BORDER};
+                border-radius: 0px;
             }}
         """)
         
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setContentsMargins(16, 20, 16, 16)
         layout.setSpacing(12)
         
         # Logo/Title
-        logo_label = QLabel("PHOENIX")
+        logo_label = QLabel("🎬 PHOENIX")
         logo_font = QFont()
-        logo_font.setPointSize(16)
+        logo_font.setPointSize(14)
         logo_font.setBold(True)
         logo_label.setFont(logo_font)
-        logo_label.setStyleSheet(f"color: {UIColors.PRIMARY.value};")
+        logo_label.setStyleSheet(f"color: {PremiumColors.PRIMARY};")
         layout.addWidget(logo_label)
         
-        version_label = QLabel("v1.0.0")
-        version_label.setStyleSheet(f"color: {UIColors.TEXT_SECONDARY.value}; font-size: 9px;")
+        version_label = QLabel("v2.0.0 Pro")
+        version_label.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 10px; font-weight: bold;")
         layout.addWidget(version_label)
         
         # Separator
         separator = QFrame()
         separator.setFixedHeight(1)
-        separator.setStyleSheet(f"background-color: {UIColors.BORDER.value};")
+        separator.setStyleSheet(f"background-color: {PremiumColors.BORDER};")
         layout.addWidget(separator)
         
         # Navigation buttons
@@ -140,6 +151,11 @@ class MainWindow(QMainWindow):
         
         layout.addStretch()
         
+        # Add System Monitor (psutil)
+        self.system_monitor = SystemMonitor()
+        layout.addWidget(self.system_monitor)
+        layout.addSpacing(10)
+        
         # Exit button
         exit_button = self._create_nav_button("🚪 Sair", -1)
         exit_button.clicked.connect(self.close)
@@ -150,21 +166,23 @@ class MainWindow(QMainWindow):
     def _create_nav_button(self, text: str, page_index: int) -> QPushButton:
         """Create navigation button"""
         btn = QPushButton(text)
-        btn.setMinimumHeight(40)
+        btn.setMinimumHeight(44)
         btn.setCursor(Qt.PointingHandCursor)
         btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: transparent;
-                color: {UIColors.TEXT_SECONDARY.value};
+                color: {PremiumColors.TEXT_SECONDARY};
                 border: none;
                 border-radius: 6px;
-                padding: 8px 12px;
+                padding: 10px 14px;
                 text-align: left;
-                font-size: 11px;
+                font-size: 13px;
                 font-weight: bold;
+                outline: none;
             }}
             QPushButton:hover {{
-                background-color: {UIColors.SURFACE_LIGHT.value};
+                background-color: {PremiumColors.CARDS};
+                color: {PremiumColors.TEXT_PRIMARY};
             }}
         """)
         
@@ -184,51 +202,55 @@ class MainWindow(QMainWindow):
             if index == page_index:
                 btn.setStyleSheet(f"""
                     QPushButton {{
-                        background-color: {UIColors.PRIMARY.value};
-                        color: white;
+                        background-color: {PremiumColors.CARDS};
+                        color: {PremiumColors.TEXT_PRIMARY};
                         border: none;
                         border-radius: 6px;
-                        padding: 8px 12px;
+                        border-left: 4px solid {PremiumColors.PRIMARY};
+                        padding: 10px 11px;
                         text-align: left;
-                        font-size: 11px;
+                        font-size: 13px;
                         font-weight: bold;
+                        outline: none;
                     }}
                 """)
             else:
                 btn.setStyleSheet(f"""
                     QPushButton {{
                         background-color: transparent;
-                        color: {UIColors.TEXT_SECONDARY.value};
+                        color: {PremiumColors.TEXT_SECONDARY};
                         border: none;
                         border-radius: 6px;
-                        padding: 8px 12px;
+                        padding: 10px 14px;
                         text-align: left;
-                        font-size: 11px;
+                        font-size: 13px;
                         font-weight: bold;
+                        outline: none;
                     }}
                     QPushButton:hover {{
-                        background-color: {UIColors.SURFACE_LIGHT.value};
+                        background-color: {PremiumColors.CARDS};
+                        color: {PremiumColors.TEXT_PRIMARY};
                     }}
                 """)
     
     def _on_conversion_started(self, task_id: str) -> None:
         """Handle conversion started signal"""
-        self._logger.info(f"Conversion started: {task_id}")
-        self.conversion_page.update_status("Na fila")
-    
-    def _on_task_started(self, task_id: str) -> None:
-        """Handle task started in worker"""
-        self._logger.info(f"Task processing: {task_id}")
-        self.conversion_page.update_status("Convertendo...")
+        self._logger.info(f"Conversion queued: {task_id}")
     
     def _on_task_progress(self, task_id: str, progress: float) -> None:
-        """Handle task progress updates"""
-        self.conversion_page.update_progress(progress)
-    
-    def _on_task_finished(self, task_id: str, success: bool, message: str) -> None:
-        """Handle task completion"""
-        if success:
-            self.conversion_page.update_status("Finalizado")
-        else:
-            self.conversion_page.update_status(f"Erro: {message}")
-        self._logger.info(f"Task finished {task_id}: {message}")
+        """Handle task progress updates directly from State Manager"""
+        self.conversion_page.update_task_progress(task_id, progress)
+        
+    def _on_state_changed(self, status: dict) -> None:
+        """Handle state changes (global progress)"""
+        # Calculate global progress
+        total = status.get('total', 0)
+        completed = status.get('completed', 0)
+        failed = status.get('failed', 0)
+        
+        if total > 0:
+            pct = int(((completed + failed) / total) * 100)
+            # Update the global progress bar in conversion page
+            if hasattr(self.conversion_page, 'global_progress'):
+                self.conversion_page.global_progress.setValue(pct)
+                self.conversion_page.global_pct_label.setText(f"{pct}%")

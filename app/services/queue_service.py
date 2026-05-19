@@ -98,6 +98,31 @@ class QueueService:
                 else:
                     queue_item.state = ConversionState.FAILED.value
                     self._logger.error(f"Task falhou permanentemente: {task_id}")
+                    
+    def mark_cancelled(self, task_id: str) -> None:
+        """Mark task as cancelled"""
+        with self._lock:
+            if task_id in self._queue_dict:
+                self._queue_dict[task_id].state = ConversionState.CANCELLED.value
+                self._queue_dict[task_id].updated_at = datetime.now()
+                self._logger.info(f"Task marcada como cancelada: {task_id}")
+                
+    def mark_paused(self, task_id: str) -> None:
+        """Mark task as paused"""
+        with self._lock:
+            if task_id in self._queue_dict:
+                self._queue_dict[task_id].state = ConversionState.PAUSED.value
+                self._queue_dict[task_id].updated_at = datetime.now()
+                self._logger.info(f"Task marcada como pausada: {task_id}")
+                
+    def resume_task(self, task_id: str) -> None:
+        """Resume a paused task"""
+        with self._lock:
+            if task_id in self._queue_dict:
+                if self._queue_dict[task_id].state == ConversionState.PAUSED.value:
+                    self._queue_dict[task_id].state = ConversionState.PROCESSING.value
+                    self._queue_dict[task_id].updated_at = datetime.now()
+                    self._logger.info(f"Task marcada como em processamento (resumed): {task_id}")
     
     def get_queue_status(self) -> Dict:
         """Get queue status"""
