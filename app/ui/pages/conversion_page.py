@@ -77,8 +77,22 @@ class ConversionPage(QWidget):
         input_label.setStyleSheet(f"color: {UIColors.TEXT_PRIMARY.value}; font-weight: bold;")
         file_layout.addWidget(input_label)
         
-        input_formats = "|".join([f"*.{fmt}" for fmt in SUPPORTED_INPUT_FORMATS['video']])
-        self.input_selector = FileSelector(f"Vídeos ({input_formats})", self)
+        # Build comprehensive input filter including DAV
+        input_formats_list = SUPPORTED_INPUT_FORMATS['video'] + SUPPORTED_INPUT_FORMATS['audio']
+        input_formats_filter = " ".join([f"*.{fmt}" for fmt in input_formats_list])
+        input_video_filter = " ".join([f"*.{fmt}" for fmt in SUPPORTED_INPUT_FORMATS['video']])
+        input_audio_filter = " ".join([f"*.{fmt}" for fmt in SUPPORTED_INPUT_FORMATS['audio']])
+        
+        # Create comprehensive filter string - Ensure DAV is visible
+        filter_string = (
+            f"Todos os Formatos Suportados ({input_formats_filter})|"
+            f"{input_formats_filter};;Vídeos ({input_video_filter})|"
+            f"{input_video_filter};;Áudio ({input_audio_filter})|"
+            f"{input_audio_filter};;Todos os Arquivos (*.*)|*.*"
+        )
+        
+        self.input_selector = FileSelector(filter_string, self)
+        self.input_selector.setToolTip("Selecione um arquivo de vídeo ou áudio para converter (ex: .dav, .mp4, .avi)")
         file_layout.addWidget(self.input_selector)
         
         output_label = QLabel("Arquivo de Saída")
@@ -86,17 +100,21 @@ class ConversionPage(QWidget):
         file_layout.addWidget(output_label)
         
         output_layout = QHBoxLayout()
+        output_layout.setSpacing(12)
         
-        self.output_selector = FileSelector("All Files (*.*)", self)
-        output_layout.addWidget(self.output_selector)
+        self.output_selector = FileSelector("All Files (*.*)", save_mode=True, parent=self)
+        self.output_selector.setToolTip("Escolha onde salvar o arquivo convertido")
+        output_layout.addWidget(self.output_selector, 1)
         
         self.output_format_input = CustomInput(
-            "Formato de Saída",
+            "Formato",
             "select",
             SUPPORTED_OUTPUT_FORMATS['video'],
             parent=self
         )
         self.output_format_input.set_value("mp4")
+        self.output_format_input.setToolTip("Selecione o formato de saída desejado")
+        self.output_format_input.setMinimumWidth(140)
         output_layout.addWidget(self.output_format_input)
         
         file_layout.addLayout(output_layout)
@@ -127,10 +145,12 @@ class ConversionPage(QWidget):
         
         self.quality_input = CustomInput("Qualidade", "select", ["low", "medium", "high", "hq"], parent=self)
         self.quality_input.set_value("medium")
+        self.quality_input.setToolTip("Qualidade de saída da conversão")
         settings_grid.addWidget(self.quality_input)
         
         self.fps_input = CustomInput("FPS", "number", min_value=24, max_value=60, parent=self)
         self.fps_input.set_value(30)
+        self.fps_input.setToolTip("Quadros por segundo (24-60)")
         settings_grid.addWidget(self.fps_input)
         
         self.resolution_input = CustomInput(
@@ -140,10 +160,12 @@ class ConversionPage(QWidget):
             parent=self
         )
         self.resolution_input.set_value("original")
+        self.resolution_input.setToolTip("Resolução de saída do vídeo")
         settings_grid.addWidget(self.resolution_input)
         
         self.gpu_input = CustomInput("Usar GPU", "select", ["Sim", "Não"], parent=self)
         self.gpu_input.set_value("Sim")
+        self.gpu_input.setToolTip("Ativar aceleração GPU (se disponível)")
         settings_grid.addWidget(self.gpu_input)
         
         settings_layout.addLayout(settings_grid)
@@ -165,10 +187,12 @@ class ConversionPage(QWidget):
         
         self.clear_button = CustomButton("Limpar", primary=False)
         self.clear_button.clicked.connect(self._clear_form)
+        self.clear_button.setToolTip("Limpar todos os campos")
         button_layout.addWidget(self.clear_button)
         
         self.convert_button = CustomButton("Iniciar Conversão", primary=True)
         self.convert_button.clicked.connect(self._start_conversion)
+        self.convert_button.setToolTip("Iniciar processo de conversão")
         button_layout.addWidget(self.convert_button)
         
         layout.addLayout(button_layout)
