@@ -94,11 +94,7 @@ class DashboardPage(QWidget):
                 days=30,
                 limit=100
             )
-<<<<<<< HEAD
-            
-=======
 
->>>>>>> b929fa8 (Fix errors)
             self.table.setRowCount(len(conversions))
 
             for row, conversion in enumerate(conversions):
@@ -152,6 +148,6 @@ class DashboardPage(QWidget):
                 duration_item = QTableWidgetItem(duration_str)
                 duration_item.setForeground(UIColors.TEXT_PRIMARY.value)
                 self.table.setItem(row, 6, duration_item)
-        
+
         except Exception as e:
             pass
