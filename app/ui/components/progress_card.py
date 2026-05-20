@@ -23,10 +23,7 @@ class ProgressCard(QFrame):
         """)
         
         layout = QVBoxLayout()
-<<<<<<< HEAD
         layout.setContentsMargins(0, 0, 0, 0)
-=======
->>>>>>> b929fa8 (Fix errors)
         layout.setSpacing(12)
         
         # Title
@@ -42,22 +39,13 @@ class ProgressCard(QFrame):
         self.progress_bar = QProgressBar()
         self.progress_bar.setMinimum(0)
         self.progress_bar.setMaximum(100)
-<<<<<<< HEAD
         self.progress_bar.setMinimumHeight(28)
-=======
-        self.progress_bar.setMinimumHeight(26)
->>>>>>> b929fa8 (Fix errors)
         self.progress_bar.setStyleSheet(f"""
             QProgressBar {{
                 background-color: {UIColors.SURFACE_LIGHT.value};
                 border: 1px solid {UIColors.BORDER.value};
                 border-radius: 6px;
-<<<<<<< HEAD
                 padding: 2px;
-=======
-                height: 26px;
-                text-align: center;
->>>>>>> b929fa8 (Fix errors)
             }}
             QProgressBar::chunk {{
                 background-color: {UIColors.PRIMARY.value};
@@ -72,27 +60,19 @@ class ProgressCard(QFrame):
         info_layout.setContentsMargins(0, 0, 0, 0)
         
         self.status_label = QLabel("Aguardando...")
-<<<<<<< HEAD
         status_font = QFont()
         status_font.setPointSize(10)
         self.status_label.setFont(status_font)
         self.status_label.setStyleSheet(f"color: {UIColors.TEXT_SECONDARY.value};")
-=======
-        self.status_label.setStyleSheet(f"color: {UIColors.TEXT_SECONDARY.value}; font-size: 10px;")
->>>>>>> b929fa8 (Fix errors)
         info_layout.addWidget(self.status_label)
         
         info_layout.addStretch()
         
         self.time_label = QLabel("--:--")
-<<<<<<< HEAD
         time_font = QFont()
         time_font.setPointSize(10)
         self.time_label.setFont(time_font)
         self.time_label.setStyleSheet(f"color: {UIColors.TEXT_SECONDARY.value};")
-=======
-        self.time_label.setStyleSheet(f"color: {UIColors.TEXT_SECONDARY.value}; font-size: 10px;")
->>>>>>> b929fa8 (Fix errors)
         info_layout.addWidget(self.time_label)
         
         layout.addLayout(info_layout)
