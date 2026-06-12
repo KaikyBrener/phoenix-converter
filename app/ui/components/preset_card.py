@@ -18,34 +18,34 @@ class PresetCard(QFrame):
         self._is_active = False
         
         self.setCursor(QCursor(Qt.PointingHandCursor))
-        self.setFixedSize(160, 90)
+        self.setFixedHeight(50)
         
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(15, 12, 15, 12)
-        layout.setSpacing(5)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(12)
         
-        # Header (Icon + Title)
-        header_layout = QHBoxLayout()
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        
+        # Icon
         self.icon_label = QLabel(icon)
+        self.icon_label.setFixedWidth(24)
+        self.icon_label.setAlignment(Qt.AlignCenter)
         self.icon_label.setStyleSheet("font-size: 16px; background: transparent;")
+        
+        # Text Column
+        text_layout = QVBoxLayout()
+        text_layout.setSpacing(2)
         
         self.title_label = QLabel(title)
         self.title_label.setStyleSheet(f"font-weight: bold; font-size: 12px; color: {PremiumColors.TEXT_PRIMARY}; background: transparent;")
         
-        header_layout.addWidget(self.icon_label)
-        header_layout.addWidget(self.title_label)
-        header_layout.addStretch()
-        
-        # Subtitle
         self.subtitle_label = QLabel(subtitle)
-        self.subtitle_label.setWordWrap(True)
         self.subtitle_label.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 10px; background: transparent;")
         
-        layout.addLayout(header_layout)
-        layout.addWidget(self.subtitle_label)
-        layout.addStretch()
+        text_layout.addWidget(self.title_label)
+        text_layout.addWidget(self.subtitle_label)
+        text_layout.addStretch()
+        
+        layout.addWidget(self.icon_label)
+        layout.addLayout(text_layout)
         
         self._apply_style()
         

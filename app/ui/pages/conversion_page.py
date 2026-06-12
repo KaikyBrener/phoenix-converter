@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QScrollArea, QMessageBox, QGridLayout, QPushButton,
     QComboBox, QListWidget, QListWidgetItem, QSizePolicy,
-    QProgressBar, QFileDialog
+    QProgressBar, QFileDialog, QSplitter
 )
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QCursor
@@ -42,37 +42,75 @@ class DragDropArea(QFrame):
 
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
+        layout.setSpacing(10)
 
-        icon = QLabel("📤")
-        icon.setStyleSheet("font-size: 32px; background: transparent; border: none;")
+        # Added some layout improvements
+        layout.addStretch()
+
+        icon = QLabel("📥")
+        icon.setStyleSheet(f"color: {PremiumColors.PRIMARY}; font-size: 48px; background: transparent; border: none;")
         icon.setAlignment(Qt.AlignCenter)
 
-        title = QLabel("Arraste e solte arquivos aqui\nou clique para selecionar")
+        title = QLabel("Arraste e solte seus arquivos aqui")
         title.setStyleSheet(
-            f"color: {PremiumColors.TEXT_PRIMARY}; font-weight: bold; background: transparent; border: none;"
+            f"color: {PremiumColors.TEXT_PRIMARY}; font-size: 16px; font-weight: bold; background: transparent; border: none;"
         )
         title.setAlignment(Qt.AlignCenter)
 
-        subtitle = QLabel("Suporta múltiplos arquivos")
+        subtitle = QLabel("ou clique nos botões acima para navegar")
         subtitle.setStyleSheet(
-            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px; background: transparent; border: none;"
+            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 13px; background: transparent; border: none;"
         )
         subtitle.setAlignment(Qt.AlignCenter)
 
         layout.addWidget(icon)
         layout.addWidget(title)
         layout.addWidget(subtitle)
+        
+        layout.addStretch()
 
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls():
+            self.setStyleSheet(f"""
+                QFrame {{
+                    background-color: {PremiumColors.SURFACE};
+                    border: 2px solid {PremiumColors.PRIMARY};
+                    border-radius: 12px;
+                }}
+            """)
             event.accept()
         else:
             event.ignore()
 
+    def dragLeaveEvent(self, event):
+        self.setStyleSheet(f"""
+            QFrame {{
+                background-color: {PremiumColors.CARDS};
+                border: 2px dashed {PremiumColors.BORDER};
+                border-radius: 12px;
+            }}
+            QFrame:hover {{
+                border: 2px dashed {PremiumColors.PRIMARY};
+                background-color: {PremiumColors.SURFACE};
+            }}
+        """)
+
     def dropEvent(self, event):
+        self.setStyleSheet(f"""
+            QFrame {{
+                background-color: {PremiumColors.CARDS};
+                border: 2px dashed {PremiumColors.BORDER};
+                border-radius: 12px;
+            }}
+            QFrame:hover {{
+                border: 2px dashed {PremiumColors.PRIMARY};
+                background-color: {PremiumColors.SURFACE};
+            }}
+        """)
         files = [u.toLocalFile() for u in event.mimeData().urls()]
         if files:
             self.files_dropped.emit(files)
+
 
 
 class ConversionPage(QWidget):
@@ -92,64 +130,64 @@ class ConversionPage(QWidget):
         self._setup_ui()
 
     def _setup_ui(self) -> None:
-        """Setup premium conversion page UI"""
-        main_scroll = QScrollArea()
-        main_scroll.setWidgetResizable(True)
-        main_scroll.setStyleSheet("background: transparent; border: none;")
-
-        container = QWidget()
-        layout = QVBoxLayout(container)
-        layout.setSpacing(20)
-        layout.setContentsMargins(30, 20, 30, 80)  # Bottom margin for absolute bar
-
+        """Setup premium conversion page UI with 2 main areas (Main and Side Panel)"""
+        # Import QSplitter inside method just to be safe if it's missing at the top
+        from PySide6.QtWidgets import QSplitter
+        
+        main_layout = QHBoxLayout(self)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+        
+        # --- LEFT AREA (Área Principal) ---
+        main_area = QWidget()
+        main_area.setStyleSheet(f"background-color: {PremiumColors.BACKGROUND};")
+        main_area_layout = QVBoxLayout(main_area)
+        main_area_layout.setContentsMargins(30, 30, 30, 30)
+        main_area_layout.setSpacing(20)
+        
         # Header
-        header_layout = QHBoxLayout()
-
-        title_layout = QVBoxLayout()
-        title = QLabel("Nova Conversão")
-        title.setStyleSheet(
-            f"color: {PremiumColors.TEXT_PRIMARY}; font-size: 24px; font-weight: bold;"
-        )
-        subtitle = QLabel("Selecione arquivos e configure as opções de conversão")
-        subtitle.setStyleSheet(
-            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 13px;"
-        )
-
-        title_layout.addWidget(title)
-        title_layout.addWidget(subtitle)
-
-        header_layout.addLayout(title_layout)
-        header_layout.addStretch()
-
-        layout.addLayout(header_layout)
-
-        # Section 1: ARQUIVOS
-        sec1_title = QLabel("1  ARQUIVOS")
-        sec1_title.setStyleSheet(
-            f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 12px;"
-        )
-        layout.addWidget(sec1_title)
-
+        header_layout = QVBoxLayout()
+        header_layout.setSpacing(4)
+        title = QLabel("Conversão de Arquivos")
+        title.setStyleSheet(f"color: {PremiumColors.TEXT_PRIMARY}; font-size: 24px; font-weight: bold;")
+        subtitle = QLabel("Adicione arquivos e gerencie sua fila de conversões.")
+        subtitle.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 14px;")
+        header_layout.addWidget(title)
+        header_layout.addWidget(subtitle)
+        main_area_layout.addLayout(header_layout)
+        
+        # Splitter between drag&drop/files list and queue
+        vertical_splitter = QSplitter(Qt.Vertical)
+        vertical_splitter.setStyleSheet("QSplitter::handle { background: transparent; }")
+        
+        # Top part of splitter (Arquivos)
+        files_widget = QWidget()
+        files_vbox = QVBoxLayout(files_widget)
+        files_vbox.setContentsMargins(0, 0, 0, 0)
+        files_vbox.setSpacing(12)
+        
+        sec1_title = QLabel("ARQUIVOS")
+        sec1_title.setStyleSheet(f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 12px; letter-spacing: 1px;")
+        files_vbox.addWidget(sec1_title)
+        
         files_frame = QFrame()
-        files_frame.setStyleSheet(
-            f"background-color: {PremiumColors.SURFACE}; border-radius: 12px;"
-        )
+        files_frame.setStyleSheet(f"background-color: {PremiumColors.SURFACE}; border-radius: 12px;")
         files_layout = QHBoxLayout(files_frame)
         files_layout.setContentsMargins(15, 15, 15, 15)
         files_layout.setSpacing(15)
-
+        
         # Left buttons
         buttons_layout = QVBoxLayout()
         btn_add_files = QPushButton("+ Adicionar Arquivos")
         btn_add_files.setStyleSheet(f"""
-            QPushButton {{ background-color: {PremiumColors.PRIMARY}; color: white; border-radius: 6px; padding: 10px; font-weight: bold; }}
+            QPushButton {{ background-color: {PremiumColors.PRIMARY}; color: white; border-radius: 6px; padding: 12px; font-weight: bold; font-size: 13px; }}
             QPushButton:hover {{ background-color: {PremiumColors.PRIMARY_DARK}; }}
         """)
         btn_add_files.clicked.connect(self._browse_files)
 
         btn_add_folder = QPushButton("+ Adicionar Pasta")
         btn_add_folder.setStyleSheet(f"""
-            QPushButton {{ background-color: transparent; border: 1px solid {PremiumColors.BORDER}; color: {PremiumColors.TEXT_PRIMARY}; border-radius: 6px; padding: 10px; }}
+            QPushButton {{ background-color: transparent; border: 1px solid {PremiumColors.BORDER}; color: {PremiumColors.TEXT_PRIMARY}; border-radius: 6px; padding: 12px; font-weight: bold; font-size: 13px; }}
             QPushButton:hover {{ border-color: {PremiumColors.PRIMARY}; color: {PremiumColors.PRIMARY}; }}
         """)
         btn_add_folder.clicked.connect(self._browse_input_folder)
@@ -166,31 +204,30 @@ class ConversionPage(QWidget):
         list_layout = QVBoxLayout()
         self.files_list_widget = QListWidget()
         self.files_list_widget.setStyleSheet(f"""
-            QListWidget {{ background-color: {PremiumColors.CARDS}; border: 1px solid {PremiumColors.BORDER}; border-radius: 8px; }}
+            QListWidget {{ background-color: {PremiumColors.CARDS}; border: 1px solid {PremiumColors.BORDER}; border-radius: 8px; outline: none; }}
             QListWidget::item {{ border-bottom: 1px solid {PremiumColors.BORDER}; }}
         """)
 
         list_footer = QHBoxLayout()
-        self.files_count_label = QLabel("0 arquivo(s) selecionado(s)")
-        self.files_count_label.setStyleSheet(
-            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px;"
-        )
+        list_footer.setContentsMargins(0, 5, 0, 0)
+        
+        self.files_count_label = QLabel("0 selecionados")
+        self.files_count_label.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px;")
 
-        self.files_size_label = QLabel("Tamanho total: 0.00 MB")
-        self.files_size_label.setStyleSheet(
-            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px;"
-        )
+        self.files_size_label = QLabel("0.00 MB")
+        self.files_size_label.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px;")
 
-        btn_clear_list = QPushButton("🗑️ Limpar Tudo")
-        btn_clear_list.setStyleSheet(
-            f"color: {PremiumColors.TEXT_PRIMARY}; border: none; background: transparent;"
-        )
+        btn_clear_list = QPushButton("Limpar Tudo")
+        btn_clear_list.setStyleSheet(f"""
+            QPushButton {{ color: {PremiumColors.TEXT_SECONDARY}; border: none; background: transparent; font-size: 11px; text-decoration: underline; }}
+            QPushButton:hover {{ color: {PremiumColors.PRIMARY}; }}
+        """)
         btn_clear_list.setCursor(QCursor(Qt.PointingHandCursor))
         btn_clear_list.clicked.connect(self._clear_files)
 
         list_footer.addWidget(self.files_count_label)
-        list_footer.addStretch()
         list_footer.addWidget(self.files_size_label)
+        list_footer.addStretch()
         list_footer.addWidget(btn_clear_list)
 
         list_layout.addWidget(self.files_list_widget)
@@ -199,229 +236,184 @@ class ConversionPage(QWidget):
         files_layout.addLayout(buttons_layout, stretch=1)
         files_layout.addWidget(self.dnd_area, stretch=2)
         files_layout.addLayout(list_layout, stretch=2)
+        
+        files_vbox.addWidget(files_frame)
+        vertical_splitter.addWidget(files_widget)
+        
+        # Bottom part of splitter (Queue)
+        queue_widget = QWidget()
+        queue_vbox = QVBoxLayout(queue_widget)
+        queue_vbox.setContentsMargins(0, 10, 0, 0)
+        queue_vbox.setSpacing(12)
+        
+        queue_header = QHBoxLayout()
+        fila_title = QLabel("FILA DE CONVERSÕES")
+        fila_title.setStyleSheet(f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 12px; letter-spacing: 1px;")
+        queue_header.addWidget(fila_title)
+        queue_header.addStretch()
+        queue_vbox.addLayout(queue_header)
 
-        layout.addWidget(files_frame)
-
-        # Section 2 & 3 row
-        configs_row = QHBoxLayout()
-
-        # Section 2: CONFIGURAÇÕES DE SAÍDA
-        sec2_layout = QVBoxLayout()
-        sec2_title = QLabel("2  CONFIGURAÇÕES DE SAÍDA")
-        sec2_title.setStyleSheet(
-            f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 12px;"
-        )
-        sec2_layout.addWidget(sec2_title)
-
-        sec2_frame = QFrame()
-        sec2_frame.setStyleSheet(
-            f"background-color: {PremiumColors.SURFACE}; border-radius: 12px;"
-        )
-        sec2_frame_layout = QVBoxLayout(sec2_frame)
-
-        lbl_fmt = QLabel("Formato de Saída")
-        lbl_fmt.setStyleSheet(
-            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px;"
-        )
-        self.combo_format = QComboBox()
-        for fmt in SUPPORTED_OUTPUT_FORMATS['video']:
-            self.combo_format.addItem(f"{fmt.upper()} (Vídeo)", fmt)
-        self.combo_format.setStyleSheet(f"""
-            QComboBox {{ background-color: {PremiumColors.CARDS}; border: 1px solid {PremiumColors.BORDER}; border-radius: 6px; padding: 8px; color: {PremiumColors.TEXT_PRIMARY}; }}
+        self.queue_scroll = QScrollArea()
+        self.queue_scroll.setWidgetResizable(True)
+        self.queue_scroll.setStyleSheet(f"""
+            QScrollArea {{ background-color: transparent; border: none; }}
+            QScrollBar:vertical {{ background-color: {PremiumColors.BACKGROUND}; width: 8px; }}
         """)
 
-        lbl_folder = QLabel("Pasta de Saída")
-        lbl_folder.setStyleSheet(
-            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px;"
-        )
+        self.queue_container = QWidget()
+        self.queue_container.setStyleSheet(f"background-color: {PremiumColors.SURFACE}; border-radius: 12px;")
+        self.queue_layout = QVBoxLayout(self.queue_container)
+        self.queue_layout.setAlignment(Qt.AlignTop)
+        self.queue_layout.setSpacing(2)
+        self.queue_layout.setContentsMargins(8, 8, 8, 8)
+        self.queue_scroll.setWidget(self.queue_container)
+
+        queue_vbox.addWidget(self.queue_scroll)
+        vertical_splitter.addWidget(queue_widget)
+        
+        # Set initial proportions (40% files, 60% queue)
+        vertical_splitter.setSizes([400, 600])
+        main_area_layout.addWidget(vertical_splitter)
+        
+        # --- RIGHT AREA (Painel Lateral / Configurações) ---
+        side_panel = QFrame()
+        side_panel.setFixedWidth(320)
+        side_panel.setStyleSheet(f"""
+            QFrame {{
+                background-color: {PremiumColors.SURFACE};
+                border-left: 1px solid {PremiumColors.BORDER};
+            }}
+        """)
+        side_layout = QVBoxLayout(side_panel)
+        side_layout.setContentsMargins(25, 30, 25, 30)
+        side_layout.setSpacing(25)
+        
+        panel_title = QLabel("Configurações")
+        panel_title.setStyleSheet(f"color: {PremiumColors.TEXT_PRIMARY}; font-size: 18px; font-weight: bold;")
+        side_layout.addWidget(panel_title)
+        
+        # Scroll area inside panel
+        panel_scroll = QScrollArea()
+        panel_scroll.setWidgetResizable(True)
+        panel_scroll.setStyleSheet("background: transparent; border: none;")
+        panel_scroll_content = QWidget()
+        panel_scroll_layout = QVBoxLayout(panel_scroll_content)
+        panel_scroll_layout.setContentsMargins(0, 0, 0, 0)
+        panel_scroll_layout.setSpacing(25)
+        
+        # Section 2: CONFIGURAÇÕES DE SAÍDA
+        sec2_layout = QVBoxLayout()
+        sec2_layout.setSpacing(12)
+        sec2_title = QLabel("SAÍDA")
+        sec2_title.setStyleSheet(f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 11px; letter-spacing: 1px;")
+        sec2_layout.addWidget(sec2_title)
+
+        lbl_fmt = QLabel("Formato")
+        lbl_fmt.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 12px;")
+        self.combo_format = QComboBox()
+        for fmt in SUPPORTED_OUTPUT_FORMATS['video']:
+            self.combo_format.addItem(f"{fmt.upper()}", fmt)
+        self.combo_format.setStyleSheet(f"""
+            QComboBox {{ background-color: {PremiumColors.CARDS}; border: 1px solid {PremiumColors.BORDER}; border-radius: 6px; padding: 10px; color: {PremiumColors.TEXT_PRIMARY}; font-weight: bold; }}
+            QComboBox::drop-down {{ border: none; }}
+        """)
+
+        lbl_folder = QLabel("Pasta de Destino")
+        lbl_folder.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 12px;")
         self.output_selector = FileSelector(directory_mode=True, parent=self)
-        # Default output folder to user videos
         default_out = str(Path.home() / "Videos" / "PHOENIX Converter")
         os.makedirs(default_out, exist_ok=True)
         self.output_selector.set_file(default_out)
 
-        sec2_frame_layout.addWidget(lbl_fmt)
-        sec2_frame_layout.addWidget(self.combo_format)
-        sec2_frame_layout.addSpacing(10)
-        sec2_frame_layout.addWidget(lbl_folder)
-        sec2_frame_layout.addWidget(self.output_selector)
-
-        sec2_layout.addWidget(sec2_frame)
-
+        sec2_layout.addWidget(lbl_fmt)
+        sec2_layout.addWidget(self.combo_format)
+        sec2_layout.addSpacing(5)
+        sec2_layout.addWidget(lbl_folder)
+        sec2_layout.addWidget(self.output_selector)
+        
+        panel_scroll_layout.addLayout(sec2_layout)
+        
+        # Separator
+        sep1 = QFrame()
+        sep1.setFixedHeight(1)
+        sep1.setStyleSheet(f"background-color: {PremiumColors.BORDER};")
+        panel_scroll_layout.addWidget(sep1)
+        
         # Section 3: PREDEFINIÇÕES DE CONVERSÃO
         sec3_layout = QVBoxLayout()
-        sec3_title = QLabel("3  PREDEFINIÇÕES DE CONVERSÃO")
-        sec3_title.setStyleSheet(
-            f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 12px;"
-        )
+        sec3_layout.setSpacing(10)
+        sec3_title = QLabel("QUALIDADE")
+        sec3_title.setStyleSheet(f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 11px; letter-spacing: 1px;")
         sec3_layout.addWidget(sec3_title)
-
-        sec3_frame = QFrame()
-        sec3_frame.setStyleSheet(
-            f"background-color: {PremiumColors.SURFACE}; border-radius: 12px;"
-        )
-        sec3_frame_layout = QHBoxLayout(sec3_frame)
 
         self.preset_cards = []
         presets_data = [
-            ("low", "📱", "Qualidade Baixa", "Arquivo menor, qualidade normal"),
-            ("medium", "HD", "Qualidade Média", "Equilíbrio entre qualidade e tamanho"),
-            ("high", "HQ", "Qualidade Alta", "Alta qualidade de vídeo"),
-            ("cctv", "🎥", "CFTV/Vigilância", "Para arquivos .dav"),
-            ("custom", "⚙️", "Personalizado", "Configure opções próprias"),
+            ("medium", "HD", "Qualidade Média", "Equilíbrio entre tamanho e qualidade"),
+            ("high", "HQ", "Qualidade Alta", "Melhor qualidade possível"),
+            ("low", "📱", "Qualidade Baixa", "Priorizar tamanho do arquivo"),
+            ("cctv", "🎥", "CFTV/Vigilância", "Otimizado para .dav"),
+            ("custom", "⚙️", "Personalizado", "Configurações avançadas"),
         ]
 
         for pid, icon, title, sub in presets_data:
             card = PresetCard(pid, icon, title, sub)
             card.clicked.connect(self._on_preset_clicked)
             self.preset_cards.append(card)
-            sec3_frame_layout.addWidget(card)
+            sec3_layout.addWidget(card)
 
         self._on_preset_clicked("medium")  # Default
 
-        sec3_layout.addWidget(sec3_frame)
-
-        configs_row.addLayout(sec2_layout, stretch=1)
-        configs_row.addLayout(sec3_layout, stretch=2)
-
-        layout.addLayout(configs_row)
-
-        # Section 4: RESUMO E FILA
-        resumo_row = QHBoxLayout()
-
-        sec4_layout = QVBoxLayout()
-        sec4_title = QLabel("4  RESUMO DA CONVERSÃO")
-        sec4_title.setStyleSheet(
-            f"color: {PremiumColors.PRIMARY}; font-weight: bold; font-size: 12px;"
-        )
-        sec4_layout.addWidget(sec4_title)
-
-        sec4_frame = QFrame()
-        sec4_frame.setStyleSheet(
-            f"background-color: {PremiumColors.SURFACE}; border-radius: 12px;"
-        )
-        sec4_frame_layout = QHBoxLayout(sec4_frame)
-
-        # Just mock summary placeholders for UI feel
-        stats = [
-            ("Arquivos", "0", "0.00 MB"),
-            ("Formato", "MP4", "H.264"),
-            ("Resolução", "Original", "Manter original"),
-            ("Qualidade", "Média", "Padrão recomendado"),
-        ]
-
+        panel_scroll_layout.addLayout(sec3_layout)
+        panel_scroll_layout.addStretch()
+        
+        panel_scroll.setWidget(panel_scroll_content)
+        side_layout.addWidget(panel_scroll)
+        
+        # Bottom of Panel Lateral: Resumo + Progress + Button
+        bottom_panel = QVBoxLayout()
+        bottom_panel.setSpacing(15)
+        
+        # Resumo mockup labels
         self.summary_labels = {}
-        for title, val, sub in stats:
-            col = QVBoxLayout()
-            lbl_title = QLabel(title)
-            lbl_title.setStyleSheet(
-                f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px;"
-            )
-            lbl_val = QLabel(val)
-            lbl_val.setStyleSheet(
-                f"color: {PremiumColors.TEXT_PRIMARY}; font-weight: bold; font-size: 14px;"
-            )
-            lbl_sub = QLabel(sub)
-            lbl_sub.setStyleSheet(
-                f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 10px;"
-            )
-            col.addWidget(lbl_title)
-            col.addWidget(lbl_val)
-            col.addWidget(lbl_sub)
-            sec4_frame_layout.addLayout(col)
-            self.summary_labels[title] = lbl_val
-
-        sec4_layout.addWidget(sec4_frame)
-
-        # Fila Visual Direita
-        fila_layout = QVBoxLayout()
-        fila_header = QHBoxLayout()
-        fila_title = QLabel("Fila de Conversões")
-        fila_title.setStyleSheet(
-            f"color: {PremiumColors.TEXT_PRIMARY}; font-size: 14px; font-weight: bold;"
-        )
-        fila_header.addWidget(fila_title)
-        fila_header.addStretch()
-        fila_layout.addLayout(fila_header)
-
-        self.queue_scroll = QScrollArea()
-        self.queue_scroll.setWidgetResizable(True)
-        self.queue_scroll.setStyleSheet(
-            f"background-color: {PremiumColors.CARDS}; border-radius: 8px;"
-        )
-        self.queue_scroll.setMinimumHeight(200)
-
-        self.queue_container = QWidget()
-        self.queue_layout = QVBoxLayout(self.queue_container)
-        self.queue_layout.setAlignment(Qt.AlignTop)
-        self.queue_layout.setSpacing(0)
-        self.queue_layout.setContentsMargins(0, 0, 0, 0)
-        self.queue_scroll.setWidget(self.queue_container)
-
-        fila_layout.addWidget(self.queue_scroll)
-
-        resumo_row.addLayout(sec4_layout, stretch=1)
-        resumo_row.addLayout(fila_layout, stretch=2)
-
-        layout.addLayout(resumo_row)
-
-        main_scroll.setWidget(container)
-
-        # Main layout wrap to allow absolute bottom bar
-        wrapper = QVBoxLayout(self)
-        wrapper.setContentsMargins(0, 0, 0, 0)
-        wrapper.addWidget(main_scroll)
-
-        # BOTTOM BAR (Fixed)
-        bottom_bar = QFrame()
-        bottom_bar.setFixedHeight(80)
-        bottom_bar.setStyleSheet(
-            f"background-color: {PremiumColors.SURFACE}; border-top: 1px solid {PremiumColors.BORDER};"
-        )
-
-        bottom_layout = QHBoxLayout(bottom_bar)
-        bottom_layout.setContentsMargins(30, 10, 30, 10)
-
-        prog_col = QVBoxLayout()
+        self.summary_labels["Arquivos"] = QLabel("0")
+        
+        # Global Progress
         prog_header = QHBoxLayout()
         self.global_prog_label = QLabel("PROGRESSO GERAL")
-        self.global_prog_label.setStyleSheet(
-            f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 11px; font-weight: bold;"
-        )
+        self.global_prog_label.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 10px; font-weight: bold;")
         self.global_pct_label = QLabel("0%")
-        self.global_pct_label.setStyleSheet(
-            f"color: {PremiumColors.TEXT_PRIMARY}; font-size: 11px;"
-        )
+        self.global_pct_label.setStyleSheet(f"color: {PremiumColors.PRIMARY}; font-size: 12px; font-weight: bold;")
         prog_header.addWidget(self.global_prog_label)
         prog_header.addStretch()
         prog_header.addWidget(self.global_pct_label)
 
         self.global_progress = QProgressBar()
-        self.global_progress.setFixedHeight(4)
+        self.global_progress.setFixedHeight(6)
         self.global_progress.setTextVisible(False)
         self.global_progress.setStyleSheet(f"""
-            QProgressBar {{ background-color: {PremiumColors.CARDS}; border: none; border-radius: 2px; }}
-            QProgressBar::chunk {{ background-color: {PremiumColors.PRIMARY}; border-radius: 2px; }}
+            QProgressBar {{ background-color: {PremiumColors.CARDS}; border: none; border-radius: 3px; }}
+            QProgressBar::chunk {{ background-color: {PremiumColors.PRIMARY}; border-radius: 3px; }}
         """)
-        prog_col.addLayout(prog_header)
-        prog_col.addWidget(self.global_progress)
-
-        bottom_layout.addLayout(prog_col, stretch=2)
-        bottom_layout.addSpacing(30)
-
+        
+        bottom_panel.addLayout(prog_header)
+        bottom_panel.addWidget(self.global_progress)
+        
+        # Start button
         self.btn_start_all = QPushButton("▶ Iniciar Conversão")
-        self.btn_start_all.setFixedHeight(45)
-        self.btn_start_all.setMinimumWidth(180)
+        self.btn_start_all.setFixedHeight(50)
         self.btn_start_all.setCursor(QCursor(Qt.PointingHandCursor))
         self.btn_start_all.setStyleSheet(f"""
-            QPushButton {{ background-color: {PremiumColors.PRIMARY}; color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; }}
+            QPushButton {{ background-color: {PremiumColors.PRIMARY}; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 14px; }}
             QPushButton:hover {{ background-color: {PremiumColors.PRIMARY_DARK}; }}
+            QPushButton:pressed {{ background-color: {PremiumColors.PRIMARY}; opacity: 0.8; }}
         """)
         self.btn_start_all.clicked.connect(self._start_conversion_batch)
-
-        bottom_layout.addWidget(self.btn_start_all)
-
-        wrapper.addWidget(bottom_bar)
+        
+        bottom_panel.addWidget(self.btn_start_all)
+        side_layout.addLayout(bottom_panel)
+        
+        main_layout.addWidget(main_area, stretch=1)
+        main_layout.addWidget(side_panel)
 
     def _on_preset_clicked(self, preset_id: str):
         self.active_preset = preset_id
@@ -441,7 +433,7 @@ class ConversionPage(QWidget):
             f"{input_audio_filter};;Todos os Arquivos (*.*)|*.*"
         )
 
-        files, _ = QFileDialog.getOpenFileNames(
+        files, _ = QFileDialog, QSplitter.getOpenFileNames(
             self,
             "Selecionar Arquivos",
             "",
@@ -451,7 +443,7 @@ class ConversionPage(QWidget):
             self._add_files_to_list(files)
 
     def _browse_input_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Selecionar Pasta")
+        folder = QFileDialog, QSplitter.getExistingDirectory(self, "Selecionar Pasta")
         if folder:
             # Simple recursive search for known video extensions
             exts = ('.mp4', '.avi', '.mkv', '.dav', '.mov')
