@@ -1,0 +1,129 @@
+# ============================================================
+# PHOENIX CONVERTER - Git Ignore
+# ============================================================
+
+# ----------------------------
+# Python
+# ----------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+
+# ----------------------------
+# Virtual Environment
+# ----------------------------
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+
+# ----------------------------
+# Pytest
+# ----------------------------
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# ----------------------------
+# Build / Packaging
+# ----------------------------
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# ----------------------------
+# PyInstaller
+# ----------------------------
+*.spec.bak
+
+# ----------------------------
+# Generated Installer
+# ----------------------------
+installer/output/
+
+# ----------------------------
+# Logs
+# ----------------------------
+logs/
+*.log
+
+# ----------------------------
+# Temporary Files
+# ----------------------------
+temp/
+tmp/
+*.tmp
+*.temp
+
+# ----------------------------
+# Local Database
+# ----------------------------
+*.db
+*.sqlite
+*.sqlite3
+
+# ----------------------------
+# IDEs
+# ----------------------------
+.idea/
+.vscode/
+*.iml
+
+# ----------------------------
+# Operating System
+# ----------------------------
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+
+# Linux
+*~
+
+# ----------------------------
+# Python Tools / Type Checkers
+# ----------------------------
+.mypy_cache/
+.pyre/
+.pytype/
+.ruff_cache/
+
+# ----------------------------
+# Test / Coverage Reports
+# ----------------------------
+coverage.xml
+*.cover
+.pytest_cache/
+
+# ----------------------------
+# Local Configuration
+# ----------------------------
+# Ignore local configuration if it contains machine-specific settings
+# config.local.json
+
+# ----------------------------
+# Backup Files
+# ----------------------------
+*.bak
+*.backup
+*.old
+*.orig
+
+# ----------------------------
+# Editor Temporary Files
+# ----------------------------
+*.swp
+*.swo
+*~
+*.tmp

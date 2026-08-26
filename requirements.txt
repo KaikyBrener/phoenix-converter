@@ -1,0 +1,36 @@
+# PHOENIX Converter Requirements
+# Python 3.12+
+
+# Core GUI Framework
+PySide6==6.7.0
+
+# Media Processing
+opencv-python==4.9.0.80
+
+# Database
+# SQLite3 is included with Python
+
+# System and Process Management
+psutil==5.9.8
+
+# Logging
+loguru==0.7.2
+
+# Data Validation and Serialization
+pydantic==2.6.4
+
+# Utilities
+numpy==1.26.4
+
+# Development and Testing (optional)
+pytest==7.4.4
+pytest-cov==4.1.0
+black==24.1.1
+flake8==7.0.0
+mypy==1.8.0
+pylint==3.0.3
+
+# Package Building
+PyInstaller==6.5.0
+wheel==0.42.0
+setuptools==69.1.0
