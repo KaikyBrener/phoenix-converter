@@ -225,7 +225,26 @@ class ConversionStateManager(QObject):
                 'failed': failed,
             }
             self.state_changed.emit(status)
-    
+
+    def get_queue_status(self) -> Dict:
+        """Get current queue status summary (same counts as broadcast_state)"""
+        with self._lock:
+            total = len(self._queue_dict)
+            pending = sum(1 for item in self._queue_dict.values() if item.state == ConversionState.PENDING.value)
+            queued = sum(1 for item in self._queue_dict.values() if item.state == ConversionState.QUEUED.value)
+            processing = sum(1 for item in self._queue_dict.values() if item.state == ConversionState.PROCESSING.value)
+            completed = sum(1 for item in self._queue_dict.values() if item.state == ConversionState.COMPLETED.value)
+            failed = sum(1 for item in self._queue_dict.values() if item.state == ConversionState.FAILED.value)
+
+            return {
+                'total': total,
+                'pending': pending,
+                'queued': queued,
+                'processing': processing,
+                'completed': completed,
+                'failed': failed,
+            }
+
     def get_all_items(self) -> List[QueueItem]:
         """Get all queue items"""
         with self._lock:

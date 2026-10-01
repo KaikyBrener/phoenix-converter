@@ -3,16 +3,21 @@
 PyInstaller spec file for PHOENIX Converter
 Build with: pyinstaller pyinstaller.spec
 """
-from PyInstaller.utils.hooks import collect_submodules, collect_data_files
+from PyInstaller.utils.hooks import collect_submodules
 import os
 import sys
 
-# Collect all submodules and data files
+# Only collect submodules for packages actually imported by the app.
+# PySide6 does NOT need collect_submodules(): the app only imports
+# QtWidgets/QtCore/QtGui, and PyInstaller's own per-submodule hooks
+# (triggered by those real imports) already pull in the binaries/plugins
+# those modules need. Forcing collect_submodules('PySide6') previously
+# pulled in ~74 unused submodules (QtWebEngine, Qt3D, QtMultimedia,
+# QtQuick/QML, QtBluetooth, QtSql, etc.), which dominated Analysis time.
+# cv2 (opencv-python) and pydantic are declared in requirements.txt but
+# are not imported anywhere in app/ or main.py, so they are not collected.
 hiddenimports = []
-hiddenimports += collect_submodules('PySide6')
-hiddenimports += collect_submodules('cv2')
 hiddenimports += collect_submodules('loguru')
-hiddenimports += collect_submodules('pydantic')
 
 binaries = []
 datas = [
@@ -20,12 +25,6 @@ datas = [
     ('app/assets', 'app/assets'),
     ('config.json', '.'),
 ]
-
-# Collect PySide6 data files
-datas += collect_data_files('PySide6')
-
-# Collect OpenCV data files
-datas += collect_data_files('cv2')
 
 a = Analysis(
     ['main.py'],
@@ -65,7 +64,10 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='app/assets/icons/app.ico',
+    # No legitimate icon file exists in the repo (app/assets/icons/ is empty).
+    # Do not invent one — build without a custom icon until a real .ico is
+    # added to the project. See docs/backlog.md.
+    icon=None,
 )
 
 coll = COLLECT(

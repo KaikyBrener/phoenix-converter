@@ -6,16 +6,13 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
 develop-eggs/
-dist/
 downloads/
 eggs/
 .eggs/
 lib/
 lib64/
 parts/
-sdist/
 var/
 wheels/
 *.egg-info/
@@ -35,13 +32,12 @@ venv.bak/
 *.swp
 *.swo
 *~
-.DS_Store
 
-# Database
+# Database (runtime SQLite file + WAL/journal side files; schema lives in app/database/migrations.py)
 *.db
 *.db-journal
-phenix.db-wal
-phenix.db-shm
+phoenix.db-wal
+phoenix.db-shm
 
 # Logs
 logs/
@@ -52,21 +48,22 @@ temp/
 tmp/
 *.tmp
 
-# Build outputs
-dist/
+# PyInstaller build outputs (pyinstaller.spec itself is tracked and must NOT be ignored here)
 build/
-*.spec
+dist/
+sdist/
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Testing
+# Testing / linting caches
 .pytest_cache/
 .coverage
 htmlcov/
+.mypy_cache/
 
-# Configuration
+# Configuration (local overrides only — config.json itself stays tracked)
 config.local.json
 .env
 .env.local
