@@ -22,6 +22,7 @@ class ToastNotification(QFrame):
         if self.notification_type != "error":
             self.timer = QTimer(self)
             self.timer.timeout.connect(self.fade_out)
+            self.timer.setSingleShot(True)
             self.timer.start(4000)  # 4 seconds auto dismiss
             
         # Opacity effect for animation

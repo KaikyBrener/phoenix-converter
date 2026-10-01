@@ -433,7 +433,7 @@ class ConversionPage(QWidget):
             f"{input_audio_filter};;Todos os Arquivos (*.*)|*.*"
         )
 
-        files, _ = QFileDialog, QSplitter.getOpenFileNames(
+        files, _ = QFileDialog.getOpenFileNames(
             self,
             "Selecionar Arquivos",
             "",
@@ -443,7 +443,7 @@ class ConversionPage(QWidget):
             self._add_files_to_list(files)
 
     def _browse_input_folder(self):
-        folder = QFileDialog, QSplitter.getExistingDirectory(self, "Selecionar Pasta")
+        folder = QFileDialog.getExistingDirectory(self, "Selecionar Pasta")
         if folder:
             # Simple recursive search for known video extensions
             exts = ('.mp4', '.avi', '.mkv', '.dav', '.mov')

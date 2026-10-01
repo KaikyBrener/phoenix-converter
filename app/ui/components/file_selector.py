@@ -43,7 +43,9 @@ class FileSelector(QWidget):
         # Input field with better styling
         self.path_input = QLineEdit()
         self.path_input.setReadOnly(True)
-        self.path_input.setPlaceholderText("Selecione um arquivo...")
+        self.path_input.setPlaceholderText(
+            "Selecione uma pasta..." if self._directory_mode else "Selecione um arquivo..."
+        )
         self.path_input.setMinimumHeight(36)
         
         # Modern styling for input
@@ -66,6 +68,8 @@ class FileSelector(QWidget):
 
         # Browse button with modern styling
         self.browse_button = QPushButton("📁 Procurar")
+        if self._directory_mode:
+            self.browse_button.setText("📁 Procurar Pasta")
         self.browse_button.setMinimumHeight(36)
         self.browse_button.setMaximumWidth(120)
         self.browse_button.setCursor(Qt.PointingHandCursor)
@@ -98,7 +102,14 @@ class FileSelector(QWidget):
     def _browse_file(self) -> None:
         """Open file browser with improved filtering"""
 
-        if self._save_mode:
+        if self._directory_mode:
+            file_path = QFileDialog.getExistingDirectory(
+                self,
+                "Selecionar Pasta",
+                "",
+                options=QFileDialog.DontUseNativeDialog
+            )
+        elif self._save_mode:
             file_path, _ = QFileDialog.getSaveFileName(
                 self,
                 "Salvar arquivo",

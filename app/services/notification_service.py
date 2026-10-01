@@ -109,7 +109,7 @@ class NotificationService(QObject):
         # Calculate positioning (bottom right stacked)
         padding = 20
         toast.adjustSize()
-        x = self._main_window.width() - toast.width() - padding
+        x = max(padding, self._main_window.width() - toast.width() - padding)
         
         # Stack vertically if multiple toasts exist
         y_offset = self._main_window.height() - padding
