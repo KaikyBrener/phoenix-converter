@@ -1,4 +1,4 @@
-<#
+﻿<#
   Build do PHOENIX Converter para Windows.
 
   Uso (PowerShell, na raiz do projeto):
@@ -6,7 +6,7 @@
       powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1 -SampleDav C:\caminho\arquivo.dav
 
   O que faz:
-    1. cria .venv e instala requirements.txt (Python 3.12+ no PATH)
+    1. cria .venv e instala requirements-dev.txt (precisa de Python 3.12+; veja README.md)
     2. baixa o FFmpeg (build "essentials", gyan.dev) para vendor\ffmpeg, se ainda não estiver lá
     3. roda os testes
     4. gera dist\PHOENIX_Converter\ com o FFmpeg dentro
@@ -25,10 +25,36 @@ Set-Location $root
 function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
 
 Step "1/5 Ambiente Python"
-if (-not (Test-Path ".venv\Scripts\python.exe")) { python -m venv .venv }
+# Prefere o launcher "py" (instalado pelo instalador do python.org); "python" pode ser só o
+# atalho da Microsoft Store, que não executa nada.
+$pythonLauncher = $null
+foreach ($candidate in @(@("py", "-3"), @("python"), @("python3"))) {
+    $cmd = Get-Command $candidate[0] -ErrorAction SilentlyContinue
+    if (-not $cmd) { continue }
+    $extra = @($candidate | Select-Object -Skip 1)
+    $version = & $candidate[0] @extra -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+    if ($LASTEXITCODE -eq 0 -and $version -match '^3\.(\d+)$' -and [int]$Matches[1] -ge 12) {
+        $pythonLauncher = $candidate
+        Write-Host "Python $version encontrado ($($candidate -join ' '))"
+        break
+    }
+}
+if (-not $pythonLauncher) {
+    throw @"
+Python 3.12 ou superior não encontrado.
+1. Baixe o Python 3.12 em https://www.python.org/downloads/windows/
+2. No instalador, MARQUE "Add python.exe to PATH" e conclua.
+3. Feche e abra um novo PowerShell, confira com:  py --version
+4. Rode este script de novo.
+"@
+}
+$pyExe = $pythonLauncher[0]
+$pyArgs = @($pythonLauncher | Select-Object -Skip 1)
+
+if (-not (Test-Path ".venv\Scripts\python.exe")) { & $pyExe @pyArgs -m venv .venv }
 $py = Join-Path $root ".venv\Scripts\python.exe"
 & $py -m pip install --upgrade pip --quiet
-& $py -m pip install -r requirements.txt --quiet
+& $py -m pip install -r requirements-dev.txt --quiet
 if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependências" }
 
 Step "2/5 FFmpeg embutido"

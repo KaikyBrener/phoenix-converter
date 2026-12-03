@@ -73,6 +73,12 @@ usuário, `--selftest` OK). **Ainda não executado no Windows**: usar o roteiro 
     erro hoje (ambos usam `CREATE TABLE IF NOT EXISTS`), mas é uma fonte de confusão/futuro bug
     se alguém alterar um lado sem alterar o outro.
 
+## Configurações salvas mas não aplicadas
+
+16. A tela **Configurações** grava `max_concurrent_conversions` e `gpu_enabled` no banco, mas nada
+    os lê: `QueueWorker` usa a constante `MAX_CONCURRENT_CONVERSIONS` (2) e `ConversionPage` passa
+    `gpu_enabled=True` fixo. Ligar os campos à fila/conversão, ou removê-los da tela.
+
 ## Dois sistemas de presets não conectados
 
 15. Presets salvos no banco (`SettingsRepository`/`SettingsController`, editáveis) não são os

@@ -14,6 +14,8 @@
 - Build do PyInstaller corrigido (one-folder), FFmpeg embutido, dados do usuário em
   `%LOCALAPPDATA%\PHOENIX Converter\`, sem janelas de console piscando, `--selftest`, script
   `scripts/build_windows.ps1`.
+- `requirements.txt` só com as dependências de execução; ferramentas de teste/build em
+  `requirements-dev.txt`. `scripts/build_windows.bat` e detecção do Python (launcher `py`) no script.
 - Aceleração de GPU: o encoder (`h264/hevc_nvenc|qsv|amf`) é escolhido testando-o de fato e a
   conversão cai para CPU se ele falhar; detecção de GPU no Windows sem `wmic`.
 

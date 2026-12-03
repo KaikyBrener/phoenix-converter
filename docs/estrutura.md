@@ -9,10 +9,12 @@
 phoenix-converter/
 ├── main.py                       # Ponto de entrada (QApplication, splash, init de serviços)
 ├── phoenix.db                     # Banco SQLite (gerado em runtime)
-├── requirements.txt
+├── requirements.txt               # dependências de execução
+├── requirements-dev.txt           # testes, PyInstaller, qualidade de código
 ├── pyinstaller.spec
 ├── scripts/
-│   └── build_windows.ps1          # venv + FFmpeg + testes + PyInstaller + autoteste
+│   ├── build_windows.ps1          # venv + FFmpeg + testes + PyInstaller + autoteste
+│   └── build_windows.bat          # atalho (duplo clique) para o .ps1
 ├── vendor/ffmpeg/                 # (ignorado pelo git) ffmpeg/ffprobe embutidos no build
 ├── LICENSE                        # MIT (existe; PROJECT_STRUCTURE.md também cita, ok)
 ├── .gitignore

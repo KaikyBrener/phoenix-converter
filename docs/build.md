@@ -2,19 +2,21 @@
 
 ## Requisitos confirmados
 
-- Python 3.12+ (declarado em `requirements.txt` e `main.py`; não há checagem de versão em
-  runtime).
+- Python 3.12+ (só para rodar do código-fonte/gerar o build; o `.exe` gerado não precisa de Python).
+  Windows: instale do python.org marcando "Add python.exe to PATH" e use `py -m pip` (o `pip` solto
+  costuma não estar no PATH). Não há checagem de versão em runtime.
 - FFmpeg + FFprobe — **checados em runtime** em `main.py` (`check_ffmpeg_available`); se ausentes,
   a aplicação recusa abrir. Ordem de busca (`app/utils/paths.py`): pasta `ffmpeg/` do bundle, pasta
   `ffmpeg/` ao lado do executável, `vendor/ffmpeg/` do projeto e por fim o PATH do sistema.
-- Dependências em `requirements.txt`: `PySide6`, `psutil`, `loguru` (mais ferramentas de dev/build:
-  `pytest`, `pytest-cov`, `black`, `flake8`, `mypy`, `pylint`, `PyInstaller`, `wheel`, `setuptools`).
+- Dependências de execução em `requirements.txt` (`PySide6`, `psutil`, `loguru`); ferramentas de
+  teste/build/qualidade em `requirements-dev.txt` (`pytest`, `pytest-cov`, `PyInstaller`, `black`,
+  `flake8`, `mypy`, `pylint`). Versões com faixa (`>=`), testadas com PySide6 6.12, PyInstaller 6.22.
 
 ## Rodar em desenvolvimento
 
 ```bash
-pip install -r requirements.txt
-python main.py
+python -m pip install -r requirements.txt     # Windows: py -m pip ...
+python main.py                                # Windows: py main.py
 ```
 
 Confirmado em `main.py`: a aplicação adiciona a raiz do projeto ao `sys.path` automaticamente,
