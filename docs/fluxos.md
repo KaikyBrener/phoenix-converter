@@ -12,8 +12,7 @@
    - Detecta GPU (`get_gpu_info`) apenas para log — não bloqueia a inicialização.
    - Inicializa `DatabaseManager()` (conecta ao SQLite e roda migrations).
    - Limpa arquivos temporários antigos (`cleanup_temp_files`, retenção de
-     `TEMP_FILE_RETENTION_DAYS` = 1 dia, constante em `app/utils/constants.py` — diverge de
-     `config.json`, ver tabela em `docs/decisoes.md`).
+     `TEMP_FILE_RETENTION_DAYS` = 1 dia, constante em `app/utils/constants.py`).
 3. Mostra splash screen simples.
 4. Cria `MainWindow` (que por sua vez cria `ConversionStateManager`, inicia `QueueWorker`, cria
    as 4 páginas e `NotificationService`).
@@ -33,17 +32,15 @@
    - `ConversionService.create_conversion_task()` valida o arquivo de entrada
      (`validate_input_file`), o caminho de saída (`validate_output_path`, sem permitir
      sobrescrita), o formato de saída (`validate_output_format`) e espaço em disco
-     (`validate_disk_space`, mínimo `MIN_DISK_SPACE_GB` = 10 GB — diverge de `config.json`,
-     ver `docs/decisoes.md`).
+     (`validate_disk_space`, mínimo `MIN_DISK_SPACE_GB` = 2 GB, constante em `app/utils/constants.py`).
    - Gera um `ConversionTask` com `task_id = uuid4()`.
+   - `ConversionRepository.insert()` grava uma linha em `conversions` com `state="queued"` (antes
+     de enfileirar, para que os sinais seguintes sempre encontrem a linha).
    - `ConversionStateManager.add_to_queue(task)` — adiciona numa `PriorityQueue` em memória,
      emite sinal `job_queued` e `state_changed`.
-   - `ConversionRepository.insert()` grava uma linha em `conversions` com `state="queued"`
-     (este registro **não é mais atualizado depois** — ver `docs/backlog.md`).
 4. `QueueWorker` (rodando em thread própria desde que `MainWindow` foi criada) está esperando em
    `ConversionStateManager.condition`. É notificado por `add_to_queue`, acorda, confere se há
-   vaga no `QThreadPool` (limite `MAX_CONCURRENT_CONVERSIONS` = 2, constante Python — não lê
-   `config.json`, ver `docs/decisoes.md`) e chama `state_manager.get_next_task()`.
+   vaga no `QThreadPool` (limite `MAX_CONCURRENT_CONVERSIONS` = 2, constante em `app/utils/constants.py`) e chama `state_manager.get_next_task()`.
 5. Cria um `ConversionWorker` (QRunnable) para a tarefa e despacha no `QThreadPool`.
 6. `ConversionWorker.run()` chama `ConversionService.start_conversion()`:
    - Se GPU habilitada e disponível, pega parâmetros de aceleração (`GPUService`).
@@ -65,11 +62,11 @@
      `job_completed` → `NotificationService` mostra toast + notificação de bandeja.
    - Falha → `mark_failed()`, que tem **retry automático** (até `max_retries`, padrão 3,
      reenfileirando a tarefa) antes de desistir e emitir `job_failed`.
-9. **Gap confirmado**: o registro de histórico em `conversions` nunca reflete `completed`/
-   `failed`/`progress` final — fica congelado em `state="queued"`. A UI mostra o estado correto
-   porque lê do `ConversionStateManager` em memória, não do banco; mas o Dashboard/Histórico
-   (`DashboardController` → `ConversionRepository.get_all/get_by_state`) lê do banco, então
-   mostra dados incorretos. Ver `docs/backlog.md`.
+9. **Histórico**: `ConversionController` escuta `job_started`, `job_completed`, `job_failed` e
+   `job_canceled` do `ConversionStateManager` e atualiza a linha em `conversions`
+   (`processing`/`completed`/`failed`/`cancelled`, `start_time`, `end_time`, `progress`,
+   `error_message`, `file_size_output`). O Dashboard (`DashboardController`) lê esse banco.
+   Retries reenfileirados e pausas não geram linha nova nem estado próprio no banco.
 
 ## Fluxo de cancelamento
 
@@ -77,14 +74,17 @@
 → `ConversionStateManager.mark_cancelled(task_id)` → emite `job_canceled` → `QueueWorker`
 (conectado a esse sinal desde `__init__`) chama `cancel_task(task_id)` → seta
 `ConversionWorker.cancel_event` → o watchdog do `FFmpegService` detecta e mata o processo FFmpeg.
+Uma tarefa cancelada **não** é reenfileirada (`mark_failed` ignora itens `cancelled`) e uma tarefa
+cancelada enquanto espera na fila é descartada por `get_next_task()`.
 
 ## Fluxo de pausa
 
-`QueueListItem` emite `pause_requested`, mas `ConversionPage._on_pause_requested` é um método
-vazio (`pass`) — **a pausa não está conectada na UI**, apesar de toda a infraestrutura de
-pausa existir (`ConversionStateManager.mark_paused/resume_task`, `QueueWorker.pause_task`,
-`ConversionWorker.pause/resume`, `FFmpegService` respeitando `pause_event` com busy-wait). Ver
-`docs/backlog.md`.
+`QueueListItem.pause_requested` → `ConversionPage._on_pause_requested` (alterna) →
+`ConversionController.pause_conversion/resume_conversion` → `ConversionStateManager.mark_paused`
+(só aceita tarefas `processing`) / `resume_task` → sinais `job_paused` / `job_resumed` →
+`QueueWorker.pause_task/resume_task` → `ConversionWorker.pause/resume` (`pause_event`). O watchdog
+do `FFmpegService` suspende/retoma o processo do FFmpeg de verdade (`psutil`) e acorda o processo
+antes de encerrá-lo se a tarefa for cancelada durante a pausa.
 
 ## Fluxo de configurações
 

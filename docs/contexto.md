@@ -24,25 +24,23 @@ Confirmado no código:
 | Empacotamento | PyInstaller | `pyinstaller.spec` |
 | Testes | pytest + pytest-cov | `tests/`, `requirements.txt` |
 
-### Dependências declaradas mas não usadas no código (`requirements.txt`)
+### Dependências
 
-Confirmado por busca no código (`app/`): **nenhum** import de `pydantic`, `numpy` ou `cv2`
-(opencv-python) foi encontrado em `app/`. Essas três dependências estão em `requirements.txt`
-mas não são consumidas em nenhum módulo da aplicação no estado atual. Ver `docs/backlog.md`.
+`requirements.txt` declara só o que o código importa (PySide6, psutil, loguru + ferramentas de
+desenvolvimento/empacotamento). `opencv-python`, `pydantic` e `numpy` foram removidos por nunca
+terem sido importados; `tests/test_project_consistency.py` impede a divergência de voltar.
 
 ## Versão
 
-- `config.json`, `CHANGELOG.md` e o cabeçalho de `main.py` dizem `1.0.0`.
-- A sidebar da UI (`app/ui/main_window.py`, label "v2.0.0 Pro") mostra `2.0.0`.
-- Essas duas fontes **divergem**; não há um número de versão único e confiável no repositório
-  (ver tabela em `docs/decisoes.md`).
+Fonte única: `app/__init__.py` (`__version__ = "2.0.0"`). A sidebar (`v{__version__} Pro`) e o log
+de inicialização leem dela; `main.py`, o `CHANGELOG.md` e `tests/test_project_consistency.py`
+conferem que concordam.
 
 ## Público/idioma
 
 - Strings de interface e mensagens de log estão em **português (pt-BR)**, embora docstrings e
   nomes de identificadores estejam em inglês.
-- `config.json` declara `"language": "pt-BR"`, mas não há mecanismo de i18n/troca de idioma no
-  código — os textos em pt-BR estão hardcoded diretamente nos widgets.
+- Não há mecanismo de i18n/troca de idioma — os textos em pt-BR estão hardcoded nos widgets.
 
 ## Estado geral observado
 

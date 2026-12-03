@@ -14,8 +14,8 @@ import sys
 # those modules need. Forcing collect_submodules('PySide6') previously
 # pulled in ~74 unused submodules (QtWebEngine, Qt3D, QtMultimedia,
 # QtQuick/QML, QtBluetooth, QtSql, etc.), which dominated Analysis time.
-# cv2 (opencv-python) and pydantic are declared in requirements.txt but
-# are not imported anywhere in app/ or main.py, so they are not collected.
+# Only dependencies actually imported by app/ and main.py are declared in
+# requirements.txt, so nothing needs to be excluded or collected by hand.
 hiddenimports = []
 hiddenimports += collect_submodules('loguru')
 
@@ -23,7 +23,6 @@ binaries = []
 datas = [
     ('app/ui/themes', 'app/ui/themes'),
     ('app/assets', 'app/assets'),
-    ('config.json', '.'),
 ]
 
 a = Analysis(

@@ -45,9 +45,9 @@ diferente, mas colunas equivalentes) em `ConversionRepository._create_table`.
 | updated_at | TIMESTAMP DEFAULT CURRENT_TIMESTAMP |
 
 Uso real: `ConversionController.create_and_queue_conversion()` insere uma linha com
-`state="queued"` ao enfileirar. **Nenhum código atualiza essa linha depois** (nem para
-`completed`, nem para `failed`) — `ConversionRepository.update()` existe mas não é chamado em
-lugar nenhum encontrado no código. Ver `docs/backlog.md`.
+`state="queued"` ao enfileirar e `ConversionRepository.update()` a atualiza a cada mudança de
+estado (`processing`, `completed`, `failed`, `cancelled`) a partir dos sinais do
+`ConversionStateManager` (ver `docs/fluxos.md`).
 
 ### `settings` (configurações da aplicação)
 

@@ -34,23 +34,20 @@ pyinstaller pyinstaller.spec
 
 Conteúdo confirmado do spec:
 - Ponto de entrada: `main.py`.
-- `datas` inclui `app/ui/themes`, `app/assets`, `config.json`.
-- `hiddenimports` coleta submódulos de `PySide6`, `cv2`, `loguru`, `pydantic`.
+- `datas` inclui `app/ui/themes` e `app/assets`.
+- `hiddenimports` coleta só submódulos de `loguru` (PySide6 é resolvido pelos hooks do PyInstaller).
 - Ícone do executável: `app/assets/icons/app.ico` — **este arquivo não existe no repositório**
   (`app/assets/icons/` está vazio). O build do PyInstaller provavelmente falha ou gera o
   executável sem ícone, dependendo da versão do PyInstaller. Não testado nesta auditoria.
 - Nome do executável/pasta de saída: `PHOENIX_Converter`.
 
-Os documentos antigos (`README.md`, `BUILD.md`, `INSTALLATION.md`) mencionam variações
-divergentes entre si para o nome do arquivo spec (`pyinstaller.spec` vs `phoenix.spec`) — o
-arquivo real no repositório se chama `pyinstaller.spec`.
+Todos os documentos usam o nome real do arquivo: `pyinstaller.spec`.
 
 ## Variáveis de ambiente
 
-`PROJECT_STRUCTURE.md` (documento antigo) lista `PHOENIX_DEBUG`, `PHOENIX_CONFIG`,
-`PHOENIX_LOG_LEVEL`, `PHOENIX_TEMP_DIR` como suportadas. **Nenhuma dessas variáveis é lida em
-nenhum lugar do código** (`app/`, `main.py`) — busca por `os.environ`/`os.getenv` não encontrou
-uso delas. Tratar como não implementado.
+O código não lê nenhuma variável de ambiente `PHOENIX_*` (nem `os.environ`/`os.getenv` para
+configuração). Não há arquivo de configuração externo: valores fixos estão em
+`app/utils/constants.py`.
 
 ## Linha de comando / testes / lint
 
@@ -58,8 +55,8 @@ Comandos documentados em `README.md`/`BUILD.md` e consistentes com o que está e
 `requirements.txt` (ferramentas presentes como dependências de dev):
 
 ```bash
-pytest tests/
-pytest --cov=app tests/
+QT_QPA_PLATFORM=offscreen pytest tests/
+QT_QPA_PLATFORM=offscreen pytest --cov=app tests/
 flake8 app/
 mypy app/
 pylint app/

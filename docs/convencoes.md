@@ -39,8 +39,7 @@ reusando a mesma instância de objeto).
 ## Modelos de dados
 
 `@dataclass` para todos os modelos de domínio (`app/models/`), com métodos `to_dict()`/
-`to_json()` manuais (não há serialização automática via Pydantic, apesar de `pydantic` estar
-nas dependências — ver `docs/backlog.md`).
+`to_json()` manuais (não há serialização automática; `pydantic` não é usado).
 
 ## Tratamento de erros
 

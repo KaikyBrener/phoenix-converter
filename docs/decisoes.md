@@ -35,21 +35,27 @@ os documentos antigos **não foram apagados**.
 > registrados como pendência em `docs/backlog.md`, que também reúne as dúvidas que esta
 > auditoria não pôde confirmar por leitura estática.
 
-## Divergências registradas
+## Divergências documentação×código — todas resolvidas
 
-| Tema | Documentação antiga diz | Código real |
+Cada divergência foi resolvida alinhando a fonte errada à decisão tomada (versão, disco mínimo e
+`config.json` foram decididos pelo dono do projeto em 2026-12-03). Resolvidas com teste quando
+possível (`tests/test_project_consistency.py`).
+
+| Tema | Antes | Resolução |
 |---|---|---|
-| Versão | `1.0.0` (config.json, CHANGELOG.md, main.py) | Sidebar da UI mostra `v2.0.0 Pro` hardcoded |
-| Estrutura de pastas | `PROJECT_STRUCTURE.md` lista ~40 arquivos que não existem (`base_controller.py`, `preset_model.py`, `favorite_repository.py`, `queue_page.py`, `history_page.py`, `dark_theme.qss`, pasta `docs/` com API.md etc.) | Ver `docs/estrutura.md` para a árvore real |
-| Schema do banco | `conversions` com colunas `input_file`, `output_file`, `status` | Colunas reais: `input_path`, `output_path`, `state`, + ~15 colunas adicionais (ver `docs/banco.md`) |
-| Espaço mínimo em disco | `config.json`/docs antigos citam 2 GB | Constante Python `MIN_DISK_SPACE_GB = 10` é o valor realmente aplicado (`config.json` não é lido) |
-| Retenção de temporários | `config.json`/`PROJECT_STRUCTURE.md` citam 7 dias | Constante Python `TEMP_FILE_RETENTION_DAYS = 1` é o valor realmente aplicado |
-| Variáveis de ambiente | `PROJECT_STRUCTURE.md` lista `PHOENIX_DEBUG`, `PHOENIX_CONFIG`, `PHOENIX_LOG_LEVEL`, `PHOENIX_TEMP_DIR` | Nenhuma é lida pelo código |
-| `config.json` | Documentado como arquivo de configuração central, editável pelo usuário | Nunca é carregado/lido por nenhum módulo em `app/` ou `main.py` — é só um arquivo incluído no bundle do PyInstaller (`datas`) |
-| Sidebar / navegação | `PROJECT_STRUCTURE.md` lista páginas `queue_page.py`, `history_page.py`, `about_page.py`, `help_page.py` | Só existem 4 páginas: `home_page`, `conversion_page`, `dashboard_page` (faz o papel de histórico), `settings_page` |
-| Dependências | `requirements.txt` lista `opencv-python`, `pydantic`, `numpy` como parte do stack | Nenhum import dessas bibliotecas foi encontrado em `app/` |
-| Testes | `README.md`/`BUILD.md` sugerem `pytest --cov=app tests/` como fluxo normal | Existe 1 arquivo de teste com 1 caso, cobrindo um único componente de UI |
-| Build | `BUILD.md`/`INSTALLATION.md` citam nomes de spec diferentes (`pyinstaller.spec` vs `phoenix.spec`) | Arquivo real: `pyinstaller.spec`, e referencia um ícone (`app/assets/icons/app.ico`) que não existe |
+| Versão | `1.0.0` em config.json/CHANGELOG/main.py/`app.__version__`; `v2.0.0 Pro` hardcoded na sidebar | **2.0.0**, fonte única `app.__version__`; sidebar, log de startup, `main.py` e CHANGELOG concordam |
+| Espaço mínimo em disco | Docs/config.json: 2 GB; código: 10 GB | **2 GB** (`MIN_DISK_SPACE_GB = 2`) |
+| Retenção de temporários | Docs/config.json: 7 dias; código: 1 dia | Código vence: **1 dia**; docs corrigidos |
+| `config.json` | Documentado como configuração central, nunca lido | **Removido** (arquivo, `datas` do PyInstaller, docs). Configuração em `app/utils/constants.py` |
+| Dependências | `opencv-python`, `pydantic`, `numpy` declaradas, nunca importadas | **Removidas** do `requirements.txt` (teste confere declaradas ⇔ importadas) |
+| Variáveis de ambiente `PHOENIX_*` | Documentadas em `PROJECT_STRUCTURE.md`, nunca lidas | Removidas da documentação |
+| Estrutura de pastas | `PROJECT_STRUCTURE.md` listava ~40 arquivos inexistentes e uma pasta `docs/` com `API.md` etc. | `PROJECT_STRUCTURE.md` reescrito com a árvore real |
+| Sidebar / navegação | Páginas `queue_page`, `history_page`, `about_page`, `help_page` | Docs descrevem as 4 reais: Início, Converter, Histórico (`dashboard_page`), Configurações |
+| Presets nas docs | YouTube, Instagram, Portátil, HQ | Docs descrevem os cartões reais: Média, Alta, Baixa, CFTV/Vigilância, Personalizado |
+| Schema do banco | `input_file`/`output_file`/`status` | `docs/banco.md` descreve o schema real (`input_path`/`output_path`/`state` + demais colunas) |
+| Testes | `pytest --cov=app` como fluxo normal com 1 teste | Suíte real documentada em `docs/testes.md` (`QT_QPA_PLATFORM=offscreen pytest`) |
+| Build | `phoenix.spec` vs `pyinstaller.spec` | Todos os docs usam `pyinstaller.spec` (o arquivo real) |
+| Arquivo vazio `main` na raiz | Resíduo acidental | Removido |
 
-Pendências derivadas dessas divergências (avaliar, corrigir ou confirmar) estão em
-`docs/backlog.md`, não repetidas aqui.
+Divergências que seguem **abertas** por exigirem decisão de produto (ícone do app, unificação dos
+dois sistemas de presets, código morto) estão em `docs/backlog.md`.

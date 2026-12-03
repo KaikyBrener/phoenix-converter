@@ -1,5 +1,27 @@
 # PHOENIX Converter - Changelog
 
+## [2.0.0] - Em desenvolvimento
+
+### Added
+- Conversão de `.dav` (DVR) para MP4 por **remux** (sem recodificar o vídeo): H.264/H.265 são
+  copiados, áudio G.711 é recodificado para AAC, o resultado é validado pela duração e cai para
+  re-encode se algo falhar.
+- Pausar/Retomar conversões pela UI (suspende o processo do FFmpeg de verdade).
+- Histórico de conversões reflete o resultado real (`processing`, `completed`, `failed`, `cancelled`).
+- Testes automatizados (histórico, pausa/retomada, remux de DAV, DAV real de DVR, consistência do projeto).
+
+### Fixed
+- Cancelar uma conversão não a recoloca mais na fila, e cancelar uma tarefa que ainda espera na
+  fila impede que ela rode. Cancelar durante uma pausa não trava mais.
+- `ConversionController.get_queue_status()` passou a funcionar.
+
+### Changed
+- Versão única em `app.__version__` (sidebar e log de inicialização leem dela).
+- Espaço livre mínimo em disco: **2 GB** (antes 10 GB no código, 2 GB na documentação).
+- `config.json` removido: nunca foi lido pelo código; a configuração vive em `app/utils/constants.py`.
+- Dependências `opencv-python`, `pydantic` e `numpy` removidas (nunca foram importadas).
+- Documentação (`README`, `BUILD`, `INSTALLATION`, `QUICK_START`, `PROJECT_STRUCTURE`) alinhada ao código.
+
 ## [1.0.0] - 2026-05-17
 
 ### Added

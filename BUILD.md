@@ -65,7 +65,6 @@ Output: `dist/PHOENIX_Converter/PHOENIX_Converter`
 ```
 PHOENIX/
 ├── main.py                 # Entry point
-├── config.json            # Configuration file
 ├── phoenix.db             # SQLite database
 ├── requirements.txt       # Python dependencies
 ├── pyinstaller.spec       # PyInstaller configuration
@@ -94,19 +93,16 @@ PHOENIX/
 
 ## Configuration
 
-Edit `config.json` to customize:
-- FFmpeg settings
-- Conversion quality presets
-- UI colors and dimensions
-- Logging configuration
-- GPU acceleration settings
+Settings are code constants in `app/utils/constants.py` (FFmpeg, GPU acceleration, concurrency,
+minimum free disk space, logging). There is no `config.json`; user options are edited in the
+**Configurações** page of the app.
 
 ## Database
 
 The application automatically creates and manages:
 - `conversions` - Conversion history
 - `settings` - User settings
-- `queue` - Conversion queue
+- `queue` - (unused; the active queue is in memory)
 - `presets` - Conversion presets
 - `favorites` - Favorite conversions
 
@@ -148,8 +144,8 @@ The application automatically creates and manages:
 
 ### Testing
 ```bash
-pytest tests/
-pytest --cov=app tests/
+QT_QPA_PLATFORM=offscreen pytest tests/        # offscreen: no display needed (Linux/CI)
+QT_QPA_PLATFORM=offscreen pytest --cov=app tests/   # coverage (see docs/testes.md for what is covered)
 ```
 
 ### Linting

@@ -1,9 +1,9 @@
 """
 PHOENIX Converter - Professional Multimedia Conversion Application
-Version: 1.0.0
+Version: 2.0.0
 """
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 __author__ = "Phoenix Development Team"
 __license__ = "MIT"
 

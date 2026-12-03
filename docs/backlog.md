@@ -21,10 +21,17 @@ Todos os itens abaixo foram confirmados por leitura do código-fonte real (não 
 - **Cancelar durante pausa travava** o loop de leitura do FFmpeg para sempre (busy-wait sem
   checar cancelamento). O loop foi removido; o watchdog acorda o processo antes de encerrá-lo.
 
+## Divergências resolvidas (2026-12-03)
+
+- Versão única `2.0.0` (`app.__version__`); espaço mínimo em disco 2 GB; `config.json` removido;
+  dependências `opencv-python`/`pydantic`/`numpy` removidas; arquivo vazio `main` removido; docs
+  antigos (`README`, `BUILD`, `INSTALLATION`, `QUICK_START`, `PROJECT_STRUCTURE`) alinhados ao
+  código. Detalhes em `docs/decisoes.md`.
+
 ## Bugs latentes
 
-4. **Ícone referenciado no build não existe.** `pyinstaller.spec` referencia
-   `app/assets/icons/app.ico`; a pasta `app/assets/icons/` está vazia no repositório.
+4. **Sem ícone do aplicativo.** `pyinstaller.spec` usa `icon=None` porque `app/assets/icons/`
+   está vazia; o executável sai sem ícone até existir um `.ico` real.
 
 ## Código morto (definido mas nunca instanciado em runtime)
 
@@ -40,24 +47,6 @@ Todos os itens abaixo foram confirmados por leitura do código-fonte real (não 
 9. `app/workers/progress_worker.py` (`ProgressWorker`, `QThread`) — não referenciado fora do
    próprio pacote.
 10. Tabela `favorites` no banco — sem model, repository ou controller associado.
-11. Arquivo vazio `main` (0 bytes) na raiz do repositório — parece resíduo acidental (talvez de
-    um redirecionamento de saída `python main.py > main`). Não referenciado por nada.
-
-## Dependências declaradas e não usadas
-
-12. `pydantic`, `numpy`, `opencv-python` em `requirements.txt` sem nenhum import correspondente
-    em `app/`. Avaliar se são necessárias ou se podem ser removidas (reduz superfície de
-    instalação e tamanho do build PyInstaller).
-
-## Configuração órfã
-
-13. `config.json` não é lido por nenhum código em `app/` nem em `main.py`. Os valores que
-    "parecem" vir dele (ex.: `max_concurrent`, `gpu_enabled`, formatos permitidos) são na
-    verdade hardcoded como constantes Python em `app/utils/constants.py`, que em alguns casos
-    têm valores diferentes dos do JSON (ex.: espaço mínimo em disco: JSON diz 2 GB, constante
-    Python aplica 10 GB; retenção de temporários: JSON diz implícito em dias diferentes do que a
-    constante usa). Avaliar se a intenção é algum dia ler `config.json` em runtime, ou se o
-    arquivo deveria ser removido/for apenas um artefato de empacotamento.
 
 ## Duplicação de criação de schema
 
@@ -81,4 +70,3 @@ Todos os itens abaixo foram confirmados por leitura do código-fonte real (não 
 - Se existe algum motivo deliberado (ex.: migração em andamento, decisão de produto) para manter
   `QueueService`/`QueueController`/`QueueRepository` no código mesmo sem uso — não há
   comentário, commit message ou documento que explique a intenção.
-- Qual das duas fontes de "versão" (`1.0.0` vs `v2.0.0 Pro`) é a correta para fins de release.

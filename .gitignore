@@ -63,8 +63,7 @@ Thumbs.db
 htmlcov/
 .mypy_cache/
 
-# Configuration (local overrides only — config.json itself stays tracked)
-config.local.json
+# Local environment files
 .env
 .env.local
 

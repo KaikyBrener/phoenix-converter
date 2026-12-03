@@ -1,38 +1,22 @@
 # Estrutura Real de Arquivos
 
-> `PROJECT_STRUCTURE.md` (raiz, documento antigo) descreve uma árvore muito mais rica do que a
-> que existe hoje (ex.: `base_controller.py`, `home_controller.py`, `preset_model.py`,
-> `favorite_model.py`, `statistics_model.py`, `base_service.py`, `file_service.py`,
-> `statistics_service.py`, `base_repository.py`, `preset_repository.py`, `favorite_repository.py`,
-> `statistics_repository.py`, `base_worker.py`, `cleanup_worker.py`, `connection_pool.py`,
-> `formatters.py`, `decorators.py`, `helpers.py`, `base_page.py`, `queue_page.py`,
-> `history_page.py`, `about_page.py`, `help_page.py`, `sidebar.py`, `navbar.py`, `file_picker.py`,
-> `conversion_card.py`, `progress_bar.py`, `stat_widget.py`, `setting_group.py`,
-> `preset_selector.py`, `quality_slider.py`, `button.py`, `input_field.py`, `dropdown.py`,
-> `dialog.py`, `loading_spinner.py`, `tooltip.py`, `dark_theme.qss`, `light_theme.qss`,
-> `colors.py`, `fonts.py`, e uma pasta `docs/` com `API.md`, `ARCHITECTURE.md`,
-> `CONTRIBUTING.md`, `FAQ.md`, `PERFORMANCE.md`, `TROUBLESHOOTING.md`).
-> **Nenhum desses arquivos existe no repositório.** A árvore abaixo é a real, obtida por
-> listagem direta do disco.
+> `PROJECT_STRUCTURE.md` (raiz) agora resume esta mesma árvore. Uma versão anterior dele
+> descrevia ~40 arquivos que nunca existiram (`base_controller.py`, `preset_model.py`,
+> `queue_page.py`, `history_page.py`, `dark_theme.qss`, uma pasta `docs/` com `API.md`, etc.);
+> foi corrigido. A árvore abaixo é a real.
 
 ```
 phoenix-converter/
 ├── main.py                       # Ponto de entrada (QApplication, splash, init de serviços)
-├── main                          # Arquivo vazio (0 bytes) na raiz — provável resíduo acidental
-├── config.json                   # Configuração (mais rica que o exemplo do README.md)
 ├── phoenix.db                     # Banco SQLite (gerado em runtime)
 ├── requirements.txt
 ├── pyinstaller.spec
 ├── LICENSE                        # MIT (existe; PROJECT_STRUCTURE.md também cita, ok)
 ├── .gitignore
 ├── CLAUDE.md                      # Este índice (novo)
-├── README.md                      # Documento antigo — ver docs/decisoes.md
-├── BUILD.md                       # Documento antigo
-├── INSTALLATION.md                # Documento antigo
-├── PROJECT_STRUCTURE.md           # Documento antigo, bastante desatualizado
-├── QUICK_START.md                 # Documento antigo
-├── CHANGELOG.md                   # Documento antigo
-├── REFACTORING_PLAN.md            # Documento antigo (plano já parcialmente implementado)
+├── README.md, BUILD.md, INSTALLATION.md, QUICK_START.md, PROJECT_STRUCTURE.md, CHANGELOG.md
+│                                  # Documentação de usuário/dev (alinhada ao código)
+├── REFACTORING_PLAN.md            # Plano antigo (já parcialmente implementado)
 │
 ├── app/
 │   ├── __init__.py
@@ -103,8 +87,16 @@ phoenix-converter/
 │           └── theme_manager.py    # ThemeManager + PremiumColors (sem arquivos .qss separados)
 │
 └── tests/
-    ├── conftest.py
-    └── test_file_selector.py       # Único teste do projeto
+    ├── conftest.py                 # fixtures: qapp, fresh_state_manager, controller (SQLite temporário)
+    ├── data/                       # (ignorado pelo git) DAV real para test_real_dav.py
+    ├── test_file_selector.py
+    ├── test_conversion_controller.py
+    ├── test_conversion_history.py
+    ├── test_pause_resume.py
+    ├── test_pause_ui.py
+    ├── test_dav_fast_path.py
+    ├── test_real_dav.py
+    └── test_project_consistency.py  # versão única, disco mínimo, deps vs imports
 ```
 
 ## Diretórios que existem mas não têm arquivos versionados
@@ -114,7 +106,7 @@ phoenix-converter/
 - `app/assets/icons/` — existe mas vazio; `pyinstaller.spec` referencia
   `app/assets/icons/app.ico`, que **não existe no repositório** (ver `docs/backlog.md`).
 
-## Pasta `docs/` nova (gerada por esta auditoria)
+## Pasta `docs/`
 
-Esta pasta (`docs/`) é a introduzida agora. Não confundir com a pasta `docs/` mencionada no
-antigo `PROJECT_STRUCTURE.md` — aquela nunca existiu.
+Gerada pela auditoria de 2026-09-30; é a única pasta `docs/` do projeto. Não existem `API.md`,
+`ARCHITECTURE.md`, `FAQ.md` etc.
