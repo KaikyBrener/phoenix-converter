@@ -74,3 +74,6 @@ tests/data/
 vendor/
 build/
 dist/
+
+# Relatório do --selftest gerado ao rodar do código-fonte
+selftest.txt
