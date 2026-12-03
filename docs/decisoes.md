@@ -19,9 +19,14 @@ os documentos antigos **não foram apagados**.
    corrupção com `"CORRUPTION_DETECTED|"`; `ConversionStateManager.mark_failed` detecta esse
    prefixo e troca o codec/preset da tarefa para um fallback mais tolerante antes de tentar de
    novo (até `max_retries`).
-4. **Smart Stream Copy.** `FFmpegService.convert()` evita reencode quando o codec de origem já
-   é compatível com o de destino e não há mudança de resolução — otimização de desempenho,
-   não documentada em nenhum `.md` antigo.
+4. **Smart Stream Copy (remux).** `FFmpegService.convert()` evita reencode do vídeo quando o
+   codec de origem já é compatível e não há mudança de resolução. Para `.dav` (DVR), copia
+   `h264` **e** `hevc` para MP4 independentemente do codec de destino pedido (`hvc1` tag no
+   HEVC); áudio é copiado se compatível com MP4, senão só o áudio é recodificado para AAC
+   (G.711 de DVR). Se o remux falhar ou gerar duração divergente do original (>10%), cai
+   automaticamente para re-encode. Para outros containers vale a regra antiga (mesmo codec
+   de origem e destino). Antes, `.dav` sem timestamps abortava a cópia e sempre recodificava
+   (51,6 s contra 0,25 s num arquivo de teste de 2 min, 4 núcleos, sem GPU).
 
 > Casos em que não há evidência de intenção deliberada (ex.: dois sistemas de presets não
 > conectados, classes de fila nunca instanciadas) não entram aqui como "decisão" — estão
