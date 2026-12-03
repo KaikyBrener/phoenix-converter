@@ -2,31 +2,26 @@
 
 Todos os itens abaixo foram confirmados por leitura do código-fonte real (não são hipóteses).
 
+## Resolvidos nesta rodada
+
+- **`ConversionController.get_queue_status()`** — `ConversionStateManager.get_queue_status()`
+  passou a existir (teste em `tests/test_conversion_controller.py`).
+- **Histórico de conversões** — `ConversionController` agora atualiza a linha de `conversions`
+  a cada sinal do `StateManager` (`processing` → `completed`/`failed`/`cancelled`, com
+  `start_time`, `end_time`, `progress`, `error_message` e `file_size_output`). Dashboard e
+  relatório de falhas passam a refletir o resultado real. Testes: `tests/test_conversion_history.py`.
+- **Pausa/retomada** — botão do `QueueListItem` alterna Pausar/Retomar. O `FFmpegService`
+  agora suspende o processo de verdade (`psutil`), em vez de só parar de ler o stderr, e
+  `job_resumed` chega ao `ConversionWorker`. Só tarefas em `processing` podem ser pausadas.
+  Testes: `tests/test_pause_resume.py`, `tests/test_pause_ui.py`.
+- **Cancelar → fila de novo** — o worker reporta cancelamento como falha e `mark_failed`
+  recolocava a tarefa na fila (retry). Agora `mark_failed` ignora tarefas `cancelled`.
+- **Cancelar na fila não cancelava** — a tarefa continuava no `PriorityQueue` e rodava.
+  `get_next_task` agora pula itens que não estão `queued`.
+- **Cancelar durante pausa travava** o loop de leitura do FFmpeg para sempre (busy-wait sem
+  checar cancelamento). O loop foi removido; o watchdog acorda o processo antes de encerrá-lo.
+
 ## Bugs latentes
-
-1. **`ConversionController.get_queue_status()` chama um método que não existe.**
-   `app/controllers/conversion_controller.py:100` chama
-   `self._state_manager.get_queue_status()`, mas `ConversionStateManager`
-   (`app/services/state_manager.py`) não define esse método (só tem `broadcast_state()`,
-   `get_all_items()`, etc.). `QueueController` (classe diferente, não usada pela UI) tem um
-   comentário reconhecendo exatamente esse gap ("StateManager doesn't have a direct return
-   get_queue_status method now"). Chamar `ConversionController.get_queue_status()` hoje
-   resultaria em `AttributeError`. **Não é chamado por nenhuma tela atualmente**, então o bug é
-   latente, não ativo — mas vai estourar se alguém conectar essa chamada.
-
-2. **Histórico de conversões nunca é atualizado após a inserção inicial.**
-   `ConversionController.create_and_queue_conversion()` insere uma linha em `conversions` com
-   `state="queued"`. Não há nenhuma chamada a `ConversionRepository.update()` em todo o
-   código-fonte. Resultado: `DashboardController.get_statistics()`,
-   `get_recent_conversions()`, `get_failure_report()` sempre leem registros congelados em
-   `"queued"`, nunca refletindo sucesso/falha real. A tela de Dashboard/Histórico está, na
-   prática, mostrando dados incorretos para qualquer conversão que já tenha sido concluída.
-
-3. **Pausa de conversão não está conectada na UI.** `ConversionPage._on_pause_requested` é
-   `pass`. Toda a infraestrutura de pausa (`ConversionStateManager.mark_paused/resume_task`,
-   `QueueWorker.pause_task`, `ConversionWorker.pause/resume`, `FFmpegService` respeitando
-   `pause_event`) existe e funciona, mas o botão de pausa na UI (`QueueListItem`,
-   `pause_requested`) não dispara nada.
 
 4. **Ícone referenciado no build não existe.** `pyinstaller.spec` referencia
    `app/assets/icons/app.ico`; a pasta `app/assets/icons/` está vazia no repositório.

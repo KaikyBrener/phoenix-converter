@@ -33,8 +33,9 @@ concorrente, histórico em SQLite e aceleração de GPU opcional.
 3. A versão exibida na sidebar (`v2.0.0 Pro`) é hardcoded e **diverge** de `config.json`,
    `CHANGELOG.md` e `main.py` (todos dizem `1.0.0`). Não assuma que "2.0.0" é a versão real do
    produto sem confirmar com o usuário.
-4. Histórico de conversões (tabela `conversions`) é **inserido** ao enfileirar, mas nunca é
-   **atualizado** para `completed`/`failed`. Dashboard/estatísticas leem dados desatualizados.
+4. Histórico de conversões (tabela `conversions`) é inserido ao enfileirar e atualizado por
+   `ConversionController` a cada sinal do `ConversionStateManager` (`processing`, `completed`,
+   `failed`, `cancelled`). Estados `paused`/`queued` de retry não são gravados no banco.
 5. Antes de documentar algo como "existente", confirme no código (grep/leitura), não em
    `README.md`/`PROJECT_STRUCTURE.md` antigos — eles descrevem uma arquitetura mais completa
    (base_controller, preset_repository, docs/, favorite_model etc.) que nunca foi implementada.

@@ -28,6 +28,7 @@ class QueueWorker(QObject):
         # Connect to state manager signals for active task control
         self._state_manager.job_canceled.connect(self.cancel_task)
         self._state_manager.job_paused.connect(self.pause_task)
+        self._state_manager.job_resumed.connect(self.resume_task)
         
     def start(self) -> None:
         """Start the reactive scheduler"""

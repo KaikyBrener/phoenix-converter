@@ -33,3 +33,30 @@ def qapp():
     if app is None:
         app = QApplication([])
     return app
+
+
+@pytest.fixture
+def fresh_state_manager():
+    """ConversionStateManager singleton with an empty queue for the test."""
+    from app.services.state_manager import ConversionStateManager
+
+    ConversionStateManager._instance = None
+    yield ConversionStateManager()
+    ConversionStateManager._instance = None
+
+
+@pytest.fixture
+def controller(qapp, tmp_path, monkeypatch, fresh_state_manager):
+    """ConversionController wired to a temporary SQLite database."""
+    import sqlite3
+    from app.controllers import conversion_controller as module
+
+    connection = sqlite3.connect(str(tmp_path / "history.db"))
+
+    class FakeDatabaseManager:
+        def get_connection(self):
+            return connection
+
+    monkeypatch.setattr(module, "DatabaseManager", FakeDatabaseManager)
+    yield module.ConversionController()
+    connection.close()

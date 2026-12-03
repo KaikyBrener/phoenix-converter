@@ -24,6 +24,7 @@ class ConversionStateManager(QObject):
     job_failed = Signal(str, str)          # task_id, error_message
     job_canceled = Signal(str)             # task_id
     job_paused = Signal(str)               # task_id
+    job_resumed = Signal(str)              # task_id
     progress_updated = Signal(str, float)  # task_id, progress
     
     _instance: Optional['ConversionStateManager'] = None
@@ -98,20 +99,25 @@ class ConversionStateManager(QObject):
             return self._queue_dict.get(task_id)
             
     def get_next_task(self) -> Optional[QueueItem]:
-        """Get next task from queue"""
+        """Get next runnable task from queue (skips tasks cancelled while waiting)"""
         with self._lock:
-            try:
-                queue_item = self._queue.get_nowait()
+            while True:
+                try:
+                    queue_item = self._queue.get_nowait()
+                except Empty:
+                    return None
+
+                if queue_item.state != ConversionState.QUEUED.value:
+                    continue
+
                 queue_item.state = ConversionState.PROCESSING.value
                 queue_item.started_at = datetime.now()
                 queue_item.updated_at = datetime.now()
-                
+
                 self.job_started.emit(queue_item.task_id)
                 self.broadcast_state()
                 return queue_item
-            except Empty:
-                return None
-                
+
     def update_progress(self, task_id: str, progress: float) -> None:
         """Update task progress (called by workers)"""
         # This is safe to emit from a worker thread, PyQt will marshal it across thread boundaries.
@@ -138,6 +144,12 @@ class ConversionStateManager(QObject):
         with self.condition:
             if task_id in self._queue_dict:
                 queue_item = self._queue_dict[task_id]
+
+                # The worker reports a user cancellation as a failure; it must
+                # neither be retried nor overwrite the CANCELLED state.
+                if queue_item.state == ConversionState.CANCELLED.value:
+                    return
+
                 queue_item.error_message = error_message
                 queue_item.updated_at = datetime.now()
                 
@@ -184,19 +196,24 @@ class ConversionStateManager(QObject):
                 # Notify scheduler that pool capacity might be freed
                 self.condition.notify()
                 
-    def mark_paused(self, task_id: str) -> None:
-        """Mark task as paused"""
+    def mark_paused(self, task_id: str) -> bool:
+        """Mark a running task as paused. Returns False (no-op) for any other state"""
         with self._lock:
-            if task_id in self._queue_dict:
+            if (
+                task_id in self._queue_dict
+                and self._queue_dict[task_id].state == ConversionState.PROCESSING.value
+            ):
                 self._queue_dict[task_id].state = ConversionState.PAUSED.value
                 self._queue_dict[task_id].updated_at = datetime.now()
                 self._logger.info(f"Task marcada como pausada: {task_id}")
                 
                 self.job_paused.emit(task_id)
                 self.broadcast_state()
+                return True
+            return False
                 
-    def resume_task(self, task_id: str) -> None:
-        """Resume a paused task"""
+    def resume_task(self, task_id: str) -> bool:
+        """Resume a paused task. Returns False if it was not paused"""
         with self.condition:
             if task_id in self._queue_dict:
                 if self._queue_dict[task_id].state == ConversionState.PAUSED.value:
@@ -204,7 +221,10 @@ class ConversionStateManager(QObject):
                     self._queue_dict[task_id].updated_at = datetime.now()
                     self._logger.info(f"Task marcada como em processamento (resumed): {task_id}")
                     
+                    self.job_resumed.emit(task_id)
                     self.broadcast_state()
+                    return True
+            return False
     
     def broadcast_state(self) -> None:
         """Emit current state summary to UI"""

@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Optional, Callable, Dict, Tuple
 import re
 
+try:
+    import psutil
+except ImportError:  # pause/resume of the FFmpeg process is then unavailable
+    psutil = None
+
 from app.utils.exceptions import (
     FFmpegException,
     FileValidationException,
@@ -127,13 +132,50 @@ class FFmpegService:
             self._logger.error(f"Erro ao obter duração: {e}")
             return None
             
-    def _create_watchdog(self, process: subprocess.Popen, cancel_event: threading.Event, output_path: str) -> threading.Thread:
-        """Creates a watchdog thread to kill the process safely if cancelled"""
+    def _create_watchdog(
+        self,
+        process: subprocess.Popen,
+        cancel_event: Optional[threading.Event],
+        output_path: str,
+        pause_event: Optional[threading.Event] = None,
+    ) -> threading.Thread:
+        """Watch the FFmpeg process: suspend/resume it on pause, kill it on cancel.
+
+        Pausing really suspends the process (psutil: SIGSTOP/SIGCONT on POSIX,
+        NtSuspendProcess on Windows), so FFmpeg stops using CPU/GPU instead of
+        just having its output ignored.
+        """
         def watchdog_loop():
+            proc = None
+            suspended = False
+            if psutil is None:
+                if pause_event is not None:
+                    self._logger.warning("psutil indisponível: pausa não será aplicada ao FFmpeg")
+            else:
+                try:
+                    proc = psutil.Process(process.pid)
+                except psutil.Error as e:
+                    self._logger.warning(f"Could not attach to FFmpeg process: {e}")
+
+            def set_suspended(value: bool) -> None:
+                nonlocal suspended
+                if proc is None or value == suspended:
+                    return
+                try:
+                    proc.suspend() if value else proc.resume()
+                    suspended = value
+                    self._logger.info(
+                        f"FFmpeg process {process.pid} {'suspended' if value else 'resumed'}"
+                    )
+                except psutil.Error as e:
+                    self._logger.warning(f"Could not change FFmpeg process state: {e}")
+
             while process.poll() is None:
-                if cancel_event.is_set():
+                if cancel_event is not None and cancel_event.is_set():
                     self._logger.info(f"Cancel event detected. Terminating process {process.pid}")
                     try:
+                        # A stopped process cannot handle termination: wake it first
+                        set_suspended(False)
                         process.terminate()
                         try:
                             process.wait(timeout=3.0)
@@ -149,7 +191,11 @@ class FFmpegService:
                     except Exception as e:
                         self._logger.error(f"Error during process cancellation: {e}")
                     break
-                time.sleep(0.5)
+
+                if pause_event is not None:
+                    set_suspended(pause_event.is_set())
+
+                time.sleep(0.2)
                 
         thread = threading.Thread(target=watchdog_loop, daemon=True)
         thread.start()
@@ -175,9 +221,9 @@ class FFmpegService:
             bufsize=FFMPEG_BUFFER_SIZE,
         )
         
-        # Start watchdog to handle cancellation
-        if cancel_event:
-            self._create_watchdog(process, cancel_event, output_path)
+        # Start watchdog to handle cancellation and pause/resume
+        if cancel_event or pause_event:
+            self._create_watchdog(process, cancel_event, output_path, pause_event)
         
         time_pattern = re.compile(r"time=(\d+):(\d+):(\d+\.\d+)")
         stderr_lines = []
@@ -186,11 +232,6 @@ class FFmpegService:
         
         try:
             while True:
-                # Basic pause handling (busy wait)
-                if pause_event and pause_event.is_set():
-                    time.sleep(1)
-                    continue
-                    
                 line = process.stderr.readline()
                 if line == '' and process.poll() is not None:
                     break

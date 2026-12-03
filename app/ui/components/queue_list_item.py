@@ -19,6 +19,7 @@ class QueueListItem(QFrame):
     def __init__(self, task_id: str, filename: str, info_text: str = "", parent=None):
         super().__init__(parent)
         self.task_id = task_id
+        self.is_paused = False
         
         self.setMinimumHeight(70)
         self.setStyleSheet(f"""
@@ -160,6 +161,16 @@ class QueueListItem(QFrame):
         layout.addLayout(stats_layout, stretch=1)
         layout.addLayout(actions_layout)
         
+    def set_paused(self, paused: bool) -> None:
+        """Reflect the paused/running state in the status label and pause button"""
+        self.is_paused = paused
+        if paused:
+            self.btn_pause.setText("▶ Retomar")
+            self.status_label.setText("Pausado")
+        else:
+            self.btn_pause.setText("⏸ Pausar")
+            self.status_label.setText("Convertendo")
+
     def update_progress(self, progress: float, speed: float = 0.0, eta_seconds: int = 0):
         self.progress_bar.setValue(int(progress))
         self.percentage_label.setText(f"{progress:.1f}%")
@@ -180,5 +191,5 @@ class QueueListItem(QFrame):
                 QProgressBar {{ background-color: {PremiumColors.CARDS}; border: none; border-radius: 2px; }}
                 QProgressBar::chunk {{ background-color: #00d084; border-radius: 2px; }}
             """)
-        else:
+        elif not self.is_paused:
             self.status_label.setText("Convertendo")
