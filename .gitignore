@@ -67,3 +67,6 @@ htmlcov/
 config.local.json
 .env
 .env.local
+
+# Gravações reais de câmera usadas só em testes locais (não versionar)
+tests/data/

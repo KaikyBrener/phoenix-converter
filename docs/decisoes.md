@@ -27,6 +27,8 @@ os documentos antigos **não foram apagados**.
    automaticamente para re-encode. Para outros containers vale a regra antiga (mesmo codec
    de origem e destino). Antes, `.dav` sem timestamps abortava a cópia e sempre recodificava
    (51,6 s contra 0,25 s num arquivo de teste de 2 min, 4 núcleos, sem GPU).
+   Num DAV real Dahua (`dhav`, H.264, `start_time` = timestamp Unix, não `N/A`) o código antigo
+   já fazia cópia; remux de 9 min leva ~0,4 s contra ~100 s de re-encode.
 
 > Casos em que não há evidência de intenção deliberada (ex.: dois sistemas de presets não
 > conectados, classes de fila nunca instanciadas) não entram aqui como "decisão" — estão
