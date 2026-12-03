@@ -146,6 +146,10 @@ python main.py
 
 ### Modo Produção (Executável)
 
+O executável gerado por `scripts\build_windows.ps1` já **inclui o FFmpeg** (não precisa instalá-lo) e
+grava banco, logs e temporários em `%LOCALAPPDATA%\PHOENIX Converter\`. Para verificar uma instalação:
+`PHOENIX_Converter.exe --selftest` (relatório em `selftest.txt` nessa pasta).
+
 #### Windows
 
 1. **Build o executável**

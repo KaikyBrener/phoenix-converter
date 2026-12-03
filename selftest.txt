@@ -1,0 +1,29 @@
+
+== Ambiente
+[OK] Versão - PHOENIX Converter 2.0.0 (código-fonte)
+      Sistema: Linux-6.18.44-fc-v1157-x86_64-with-glibc2.39 x86_64 | Python 3.13.18
+      Pasta de dados: /home/user/phoenix-converter
+[OK] Pasta gravável: Dados - /home/user/phoenix-converter
+[OK] Pasta gravável: Logs - /home/user/phoenix-converter/logs
+[OK] Pasta gravável: Temporários - /home/user/phoenix-converter/temp
+
+== FFmpeg
+[OK] ffmpeg - /usr/bin/ffmpeg | ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
+[OK] ffprobe - /usr/bin/ffprobe | ffprobe version 6.1.1-3ubuntu5 Copyright (c) 2007-2023 the FFmpeg developers
+
+== GPU
+      Detectado: nenhuma GPU (principal: None)
+[OK] Encoders de GPU funcionais - nenhum (usará CPU)
+
+== Conversões reais
+[OK] DAV -> MP4 (remux, áudio G.711, nome com acento) - remux (sem recodificar) em 0.3s, 334 KB
+[OK] DAV -> MP4 recodificando (320x180, CPU) - re-encode em 0.5s, 586 KB
+
+== Seu arquivo: camera_real.dav
+      stream 0: video h264 1280x720
+[OK] Conversão do seu arquivo para MP4 - remux (sem recodificar) em 0.4s, 26592 KB
+
+== Banco de dados
+[OK] SQLite e migrations - /home/user/phoenix-converter/phoenix.db
+
+RESULTADO: TUDO OK

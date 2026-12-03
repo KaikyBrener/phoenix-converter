@@ -10,6 +10,13 @@
 - Histórico de conversões reflete o resultado real (`processing`, `completed`, `failed`, `cancelled`).
 - Testes automatizados (histórico, pausa/retomada, remux de DAV, DAV real de DVR, consistência do projeto).
 
+### Packaging
+- Build do PyInstaller corrigido (one-folder), FFmpeg embutido, dados do usuário em
+  `%LOCALAPPDATA%\PHOENIX Converter\`, sem janelas de console piscando, `--selftest`, script
+  `scripts/build_windows.ps1`.
+- Aceleração de GPU: o encoder (`h264/hevc_nvenc|qsv|amf`) é escolhido testando-o de fato e a
+  conversão cai para CPU se ele falhar; detecção de GPU no Windows sem `wmic`.
+
 ### Fixed
 - Cancelar uma conversão não a recoloca mais na fila, e cancelar uma tarefa que ainda espera na
   fila impede que ela rode. Cancelar durante uma pausa não trava mais.

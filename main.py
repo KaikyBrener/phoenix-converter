@@ -234,5 +234,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        # Diagnóstico sem abrir a interface: python main.py --selftest [arquivo.dav]
+        from app.selftest import main as selftest_main
+        sys.exit(selftest_main(sys.argv[1:]))
     exit_code = main()
     sys.exit(exit_code)

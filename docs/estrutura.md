@@ -11,6 +11,9 @@ phoenix-converter/
 ├── phoenix.db                     # Banco SQLite (gerado em runtime)
 ├── requirements.txt
 ├── pyinstaller.spec
+├── scripts/
+│   └── build_windows.ps1          # venv + FFmpeg + testes + PyInstaller + autoteste
+├── vendor/ffmpeg/                 # (ignorado pelo git) ffmpeg/ffprobe embutidos no build
 ├── LICENSE                        # MIT (existe; PROJECT_STRUCTURE.md também cita, ok)
 ├── .gitignore
 ├── CLAUDE.md                      # Este índice (novo)
@@ -54,10 +57,14 @@ phoenix-converter/
 │   │   ├── progress_worker.py     # QThread — não referenciado por nenhum outro módulo
 │   │   └── queue_worker.py        # Scheduler reativo (thread Python + QThreadPool)
 │   │
+│   ├── selftest.py                # `main.py --selftest`: diagnóstico da instalação
+│   │
 │   ├── utils/
 │   │   ├── constants.py
 │   │   ├── exceptions.py
 │   │   ├── file_utils.py
+│   │   ├── paths.py               # pasta de dados do usuário, busca do FFmpeg embutido
+│   │   ├── process_utils.py       # subprocess sem janela de console, UTF-8
 │   │   ├── system_utils.py
 │   │   └── validators.py
 │   │
@@ -94,6 +101,7 @@ phoenix-converter/
     ├── test_conversion_history.py
     ├── test_pause_resume.py
     ├── test_pause_ui.py
+    ├── test_production_support.py   # caminhos, FFmpeg embutido, GPU, fallback, selftest
     ├── test_dav_fast_path.py
     ├── test_real_dav.py
     └── test_project_consistency.py  # versão única, disco mínimo, deps vs imports

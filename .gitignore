@@ -69,3 +69,8 @@ htmlcov/
 
 # Gravações reais de câmera usadas só em testes locais (não versionar)
 tests/data/
+
+# Binários de terceiros baixados no build (FFmpeg) e saídas do PyInstaller
+vendor/
+build/
+dist/

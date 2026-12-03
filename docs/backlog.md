@@ -28,10 +28,26 @@ Todos os itens abaixo foram confirmados por leitura do código-fonte real (não 
   antigos (`README`, `BUILD`, `INSTALLATION`, `QUICK_START`, `PROJECT_STRUCTURE`) alinhados ao
   código. Detalhes em `docs/decisoes.md`.
 
+## Produção / Windows
+
+Validado em Linux com build real do PyInstaller (FFmpeg embutido, PATH zerado, dados na pasta do
+usuário, `--selftest` OK). **Ainda não executado no Windows**: usar o roteiro de `docs/build.md`.
+
+- Corrigido: `.spec` misturava one-file e one-folder (o build falhava); dados iam para a pasta de
+  instalação; FFmpeg só no PATH; janela de console piscando em cada chamada do FFmpeg;
+  decodificação de saída pela code page ANSI (quebra com acentos); detecção de GPU via `wmic`
+  (ausente no Windows 11 recente) classificando placa AMD como Intel; encoder de GPU sempre HEVC
+  e sem verificação (agora testa de fato `h264/hevc_nvenc|qsv|amf` e cai para CPU se falhar);
+  opções `-async`/`-vsync` obsoletas; UPX.
+- Não validado: FFmpeg 7.x/8.x (builds recentes do Windows) — só testei com o 6.1 do container;
+  aceleração de GPU em hardware real; assinatura de código (sem assinatura, o SmartScreen avisa);
+  instalador (hoje é uma pasta `.zip`-ável); atualização automática.
+- Licença: builds do FFmpeg com x264 são GPL; ao distribuir, manter o `LICENSE` junto.
+
 ## Bugs latentes
 
-4. **Sem ícone do aplicativo.** `pyinstaller.spec` usa `icon=None` porque `app/assets/icons/`
-   está vazia; o executável sai sem ícone até existir um `.ico` real.
+4. **Sem ícone do aplicativo.** O `.spec` usa `app/assets/icons/app.ico` se existir; hoje não existe,
+   então o executável sai sem ícone (basta adicionar o `.ico` e refazer o build).
 
 ## Código morto (definido mas nunca instanciado em runtime)
 

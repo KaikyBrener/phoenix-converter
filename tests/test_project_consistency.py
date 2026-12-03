@@ -63,3 +63,10 @@ def test_requirements_match_real_imports(module, package):
     )
     declared = re.search(rf"^{re.escape(package)}==", _text("requirements.txt"), re.M) is not None
     assert imported == declared, f"{package}: imported={imported}, declared={declared}"
+
+
+def test_pyinstaller_spec_builds_a_one_folder_app_without_upx():
+    """The spec used to mix one-file and one-folder modes (the build failed) and used UPX."""
+    spec = _text("pyinstaller.spec")
+    assert "exclude_binaries=True" in spec
+    assert "upx=True" not in spec

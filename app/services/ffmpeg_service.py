@@ -25,6 +25,7 @@ from app.utils.constants import (
     FFMPEG_TIMEOUT,
     FFMPEG_BUFFER_SIZE,
 )
+from app.utils.process_utils import subprocess_kwargs
 from .logging_service import LoggingService
 
 
@@ -51,6 +52,7 @@ class FFmpegService:
                 [FFMPEG_EXECUTABLE, '-version'],
                 capture_output=True,
                 timeout=5,
+                **subprocess_kwargs(),
             )
             if result.returncode != 0:
                 raise FFmpegException("FFmpeg não respondeu corretamente")
@@ -69,6 +71,7 @@ class FFmpegService:
                 [FFMPEG_PROBE_EXECUTABLE, '-version'],
                 capture_output=True,
                 timeout=5,
+                **subprocess_kwargs(),
             )
             if result.returncode != 0:
                 self._logger.warning("FFprobe não está disponível")
@@ -91,8 +94,8 @@ class FFmpegService:
                     filepath,
                 ],
                 capture_output=True,
-                text=True,
                 timeout=10,
+                **subprocess_kwargs(text=True),
             )
             
             if result.returncode != 0:
@@ -217,8 +220,8 @@ class FFmpegService:
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            universal_newlines=True,
             bufsize=FFMPEG_BUFFER_SIZE,
+            **subprocess_kwargs(text=True),
         )
         
         # Start watchdog to handle cancellation and pause/resume
@@ -360,7 +363,7 @@ class FFmpegService:
         """Full re-encode command (the original, slower path)"""
         cmd = [FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y']
         # Add tolerance for bad timestamps (CCTV Mode)
-        cmd.extend(['-fflags', '+igndts+genpts', '-async', '1', '-vsync', '1'])
+        cmd.extend(['-fflags', '+igndts+genpts'])
         cmd.extend(['-i', input_path])
         cmd.extend(['-c:v', vcodec_param])
         cmd.extend(['-b:v', bitrate_video])
@@ -471,6 +474,23 @@ class FFmpegService:
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), vcodec_param, codec_audio,
                     bitrate_video, bitrate_audio, fps, resolution, gpu_acceleration,
+                )
+                success, message = self._run_ffmpeg_with_progress(
+                    cmd,
+                    duration,
+                    str(output_path_obj),
+                    progress_callback,
+                    cancel_event,
+                    pause_event
+                )
+
+            # A hardware encoder can fail at run time (driver, session limit): retry on the CPU
+            if (not success and gpu_acceleration and not is_stream_copy
+                    and not (cancel_event and cancel_event.is_set())):
+                self._logger.warning(f"Encoder de GPU falhou ({message}); recodificando na CPU")
+                cmd = self._build_encode_command(
+                    input_path, str(output_path_obj), codec_video, codec_audio,
+                    bitrate_video, bitrate_audio, fps, resolution, None,
                 )
                 success, message = self._run_ffmpeg_with_progress(
                     cmd,
