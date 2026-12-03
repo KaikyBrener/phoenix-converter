@@ -35,6 +35,19 @@ def qapp():
     return app
 
 
+@pytest.fixture(autouse=True)
+def plenty_of_disk_space(monkeypatch):
+    """Report 500 GB free to every test.
+
+    The 2 GB rule is tested on its own in test_project_consistency.py. Flow tests must not depend
+    on how full the developer's drive is (a Windows PC with 1,9 GB free on C: failed them).
+    """
+    from collections import namedtuple
+    Usage = namedtuple("Usage", "total used free")
+    gb = 1024 ** 3
+    monkeypatch.setattr("shutil.disk_usage", lambda _path: Usage(600 * gb, 100 * gb, 500 * gb))
+
+
 @pytest.fixture
 def fresh_state_manager():
     """ConversionStateManager singleton with an empty queue for the test."""

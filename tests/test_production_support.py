@@ -46,8 +46,10 @@ def test_data_dir_is_project_when_running_from_source_and_user_dir_when_packaged
 # ---- bundled FFmpeg ----------------------------------------------------------------
 
 def test_bundled_ffmpeg_wins_over_path(tmp_path, monkeypatch):
+    import platform
     (tmp_path / "ffmpeg").mkdir()
-    bundled = tmp_path / "ffmpeg" / "ffmpeg"
+    filename = "ffmpeg.exe" if platform.system() == "Windows" else "ffmpeg"
+    bundled = tmp_path / "ffmpeg" / filename
     bundled.write_text("x")
     monkeypatch.setattr(paths, "bundle_dir", lambda: tmp_path)
     monkeypatch.setattr(paths, "project_dir", lambda: tmp_path / "nowhere")
