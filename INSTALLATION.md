@@ -146,11 +146,15 @@ python main.py
 
 ### Modo Produção (Executável)
 
+O executável gerado por `scripts\build_windows.ps1` já **inclui o FFmpeg** (não precisa instalá-lo) e
+grava banco, logs e temporários em `%LOCALAPPDATA%\PHOENIX Converter\`. Para verificar uma instalação:
+`PHOENIX_Converter.exe --selftest` (relatório em `selftest.txt` nessa pasta).
+
 #### Windows
 
 1. **Build o executável**
    ```bash
-   pyinstaller phoenix.spec
+   pyinstaller pyinstaller.spec
    ```
 
 2. **Executar**
@@ -162,7 +166,7 @@ python main.py
 
 1. **Build o aplicativo**
    ```bash
-   pyinstaller phoenix.spec --onedir
+   pyinstaller pyinstaller.spec --onedir
    ```
 
 2. **Executar**
@@ -174,7 +178,7 @@ python main.py
 
 1. **Build o binário**
    ```bash
-   pyinstaller phoenix.spec
+   pyinstaller pyinstaller.spec
    ```
 
 2. **Executar**
@@ -259,16 +263,10 @@ nvidia-smi
 
 ## Configuração Pós-Instalação
 
-### 1. Editar config.json
+### 1. Ajustar configurações
 
-```json
-{
-  "conversion": {
-    "gpu_enabled": true,
-    "max_concurrent": 2
-  }
-}
-```
+Abra **⚙️ Configurações** no aplicativo. Valores fixos (conversões simultâneas = 2, espaço livre
+mínimo = 2 GB) ficam em `app/utils/constants.py`; não existe arquivo `config.json`.
 
 ### 2. Ajustar Diretórios
 
@@ -276,12 +274,15 @@ nvidia-smi
 - Localização de logs
 - Diretório temporário
 
-### 3. Configurar Presets
+### 3. Escolher a qualidade
 
-- YouTube (1080p, alta qualidade)
-- Instagram (quadrado, otimizado)
-- Portátil (baixa qualidade, menor arquivo)
-- HQ (ultra alta qualidade)
+Na tela **🎬 Converter**, escolha um dos cartões:
+
+- Qualidade Média (padrão)
+- Qualidade Alta (melhor qualidade possível)
+- Qualidade Baixa (prioriza o tamanho do arquivo)
+- CFTV/Vigilância (otimizado para `.dav`)
+- Personalizado
 
 ## Próximos Passos
 

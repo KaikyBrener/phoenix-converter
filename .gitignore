@@ -63,7 +63,17 @@ Thumbs.db
 htmlcov/
 .mypy_cache/
 
-# Configuration (local overrides only — config.json itself stays tracked)
-config.local.json
+# Local environment files
 .env
 .env.local
+
+# Gravações reais de câmera usadas só em testes locais (não versionar)
+tests/data/
+
+# Binários de terceiros baixados no build (FFmpeg) e saídas do PyInstaller
+vendor/
+build/
+dist/
+
+# Relatório do --selftest gerado ao rodar do código-fonte
+selftest.txt

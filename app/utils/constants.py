@@ -6,17 +6,22 @@ import os
 from enum import Enum
 from pathlib import Path
 
+from app.utils.paths import data_dir, find_binary, is_frozen
+
 # Application paths
+# Read-only resources live next to the code; writable data (database, logs, temp) lives in
+# the project folder when running from source and in the per-user data folder when packaged.
 APP_DIR = Path(__file__).parent.parent
 PROJECT_DIR = APP_DIR.parent
-LOGS_DIR = PROJECT_DIR / "logs"
-TEMP_DIR = PROJECT_DIR / "temp"
+DATA_DIR = data_dir()
+LOGS_DIR = DATA_DIR / "logs"
+TEMP_DIR = DATA_DIR / "temp"
 ASSETS_DIR = APP_DIR / "assets"
 ICONS_DIR = ASSETS_DIR / "icons"
-DATABASE_DIR = PROJECT_DIR
+DATABASE_DIR = DATA_DIR
 
-# Create directories if they don't exist
-for directory in [LOGS_DIR, TEMP_DIR, ASSETS_DIR, ICONS_DIR]:
+# Create writable directories if they don't exist (never inside a packaged, read-only bundle)
+for directory in [LOGS_DIR, TEMP_DIR] + ([] if is_frozen() else [ASSETS_DIR, ICONS_DIR]):
     directory.mkdir(parents=True, exist_ok=True)
 
 # Supported formats
@@ -122,8 +127,9 @@ class UIColors(Enum):
     INFO = "#00a8ff"
 
 # FFmpeg settings
-FFMPEG_EXECUTABLE = 'ffmpeg'
-FFMPEG_PROBE_EXECUTABLE = 'ffprobe'
+# Bundled binaries (ffmpeg/ folder of the build) win over the system PATH
+FFMPEG_EXECUTABLE = find_binary('ffmpeg')
+FFMPEG_PROBE_EXECUTABLE = find_binary('ffprobe')
 FFMPEG_LOG_LEVEL = 'info'
 FFMPEG_TIMEOUT = 3600  # 1 hour
 FFMPEG_BUFFER_SIZE = 8192
@@ -141,7 +147,7 @@ PROGRESS_UPDATE_INTERVAL = 1000  # milliseconds
 LOG_BUFFER_SIZE = 1000
 
 # Security settings
-MIN_DISK_SPACE_GB = 10
+MIN_DISK_SPACE_GB = 2
 AUTO_CLEANUP_TEMP = True
 TEMP_FILE_RETENTION_DAYS = 1
 VERIFY_FILE_INTEGRITY = True

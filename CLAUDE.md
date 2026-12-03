@@ -5,8 +5,8 @@ concorrente, histórico em SQLite e aceleração de GPU opcional.
 
 > Esta documentação foi gerada a partir de **auditoria do código-fonte real** (2026-09-30), não
 > do código-fonte idealizado. Onde a documentação antiga (`README.md`, `PROJECT_STRUCTURE.md`,
-> etc.) divergia do código, o código venceu. Ver `docs/decisoes.md` para o registro dessas
-> divergências.
+> etc.) divergia do código, o código venceu; as divergências foram então corrigidas e estão
+> registradas, com a resolução de cada uma, em `docs/decisoes.md`.
 
 ## Como navegar
 
@@ -30,11 +30,13 @@ concorrente, histórico em SQLite e aceleração de GPU opcional.
 2. O **caminho ativo** de conversão é `MainWindow → QueueWorker → ConversionStateManager →
    ConversionWorker → FFmpegService`. `QueueService`, `QueueRepository` e `QueueController`
    existem no código mas **não são usados** por nenhuma tela (ver `docs/decisoes.md`).
-3. A versão exibida na sidebar (`v2.0.0 Pro`) é hardcoded e **diverge** de `config.json`,
-   `CHANGELOG.md` e `main.py` (todos dizem `1.0.0`). Não assuma que "2.0.0" é a versão real do
-   produto sem confirmar com o usuário.
-4. Histórico de conversões (tabela `conversions`) é **inserido** ao enfileirar, mas nunca é
-   **atualizado** para `completed`/`failed`. Dashboard/estatísticas leem dados desatualizados.
+3. A versão do produto é `2.0.0`, definida **só** em `app/__init__.py` (`__version__`); sidebar,
+   log de inicialização, `main.py` e `CHANGELOG.md` devem concordar (há teste para isso). Não existe
+   `config.json`: configuração fixa fica em `app/utils/constants.py` (disco mínimo 2 GB,
+   2 conversões simultâneas, retenção de temporários 1 dia).
+4. Histórico de conversões (tabela `conversions`) é inserido ao enfileirar e atualizado por
+   `ConversionController` a cada sinal do `ConversionStateManager` (`processing`, `completed`,
+   `failed`, `cancelled`). Estados `paused`/`queued` de retry não são gravados no banco.
 5. Antes de documentar algo como "existente", confirme no código (grep/leitura), não em
    `README.md`/`PROJECT_STRUCTURE.md` antigos — eles descrevem uma arquitetura mais completa
    (base_controller, preset_repository, docs/, favorite_model etc.) que nunca foi implementada.

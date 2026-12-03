@@ -56,7 +56,7 @@ sudo apt install ffmpeg
 
 ```
 ┌─────────────────────────────────────────┐
-│  PHOENIX Converter v1.0.0               │
+│  PHOENIX Converter v2.0.0               │
 ├──────┬──────────────────────────────────┤
 │      │                                  │
 │ Home │  DASHBOARD                       │
@@ -64,9 +64,9 @@ sudo apt install ffmpeg
 │🎬Con-│  • Tempo total: 15h 32m          │
 │vertedor│ • Espaço economizado: 2.5GB    │
 │      │  • Taxa média: 45 Mbps           │
-│📊Fila│                                  │
+│      │                                  │
 │      │  Conversões Recentes:            │
-│📜Histórico│  ✓ video_01.dav → MP4      │
+│📊Histórico│  ✓ video_01.dav → MP4      │
 │      │  ✓ video_02.dav → MP4           │
 │⚙️Config│  ⧗ video_03.dav (50%)         │
 │      │                                  │
@@ -90,7 +90,7 @@ sudo apt install ffmpeg
 ### Usar Presets
 1. **Converter**
 2. Clique em **Preset** no topo
-3. Escolha: YouTube, Instagram, Portátil, HQ
+3. Escolha: Média, Alta, Baixa, CFTV/Vigilância ou Personalizado
 4. Ajuste se necessário
 5. **Iniciar**
 
@@ -144,9 +144,9 @@ O aplicativo já vem com tema dark moderno:
 
 1. **GPU Enabled** - 2-5x mais rápido
 2. **Conversões Simultâneas** - 2-4 recomendado
-3. **Preset HQ** - Melhor qualidade, mais lento
-4. **Preset Portátil** - Menor arquivo, mais rápido
-5. **Cleanup Auto** - Libera espaço automaticamente
+3. **Qualidade Alta** - Melhor qualidade, mais lento
+4. **Qualidade Baixa** - Menor arquivo, mais rápido
+5. **DAV → MP4** - H.264/H.265 são copiados sem recodificar (segundos, não minutos)
 
 ## 🔧 Troubleshooting Rápido
 
@@ -163,7 +163,7 @@ O aplicativo já vem com tema dark moderno:
 - Leia [INSTALLATION.md](INSTALLATION.md) para instalação detalhada
 - Leia [README.md](README.md) para documentação completa
 - Leia [BUILD.md](BUILD.md) para criar executável
-- Leia [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) para arquitetura
+- Leia [docs/arquitetura.md](docs/arquitetura.md) e [docs/estrutura.md](docs/estrutura.md) para arquitetura
 
 ## 🆘 Suporte
 

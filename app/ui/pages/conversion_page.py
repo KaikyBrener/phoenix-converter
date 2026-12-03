@@ -570,7 +570,16 @@ class ConversionPage(QWidget):
         self._conversion_controller.cancel_conversion(task_id)
 
     def _on_pause_requested(self, task_id: str):
-        pass
+        """Toggle pause/resume of a task from its queue item button"""
+        item = self._queue_widgets.get(task_id)
+        if item is None:
+            return
+        if item.is_paused:
+            if self._conversion_controller.resume_conversion(task_id):
+                item.set_paused(False)
+        elif self._conversion_controller.pause_conversion(task_id):
+            # Only tasks that are actually converting can be paused
+            item.set_paused(True)
 
     def update_task_progress(self, task_id: str, progress: float) -> None:
         """Update specific task progress"""

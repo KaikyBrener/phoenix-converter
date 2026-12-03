@@ -6,6 +6,7 @@ Build with: pyinstaller pyinstaller.spec
 from PyInstaller.utils.hooks import collect_submodules
 import os
 import sys
+from pathlib import Path
 
 # Only collect submodules for packages actually imported by the app.
 # PySide6 does NOT need collect_submodules(): the app only imports
@@ -14,17 +15,29 @@ import sys
 # those modules need. Forcing collect_submodules('PySide6') previously
 # pulled in ~74 unused submodules (QtWebEngine, Qt3D, QtMultimedia,
 # QtQuick/QML, QtBluetooth, QtSql, etc.), which dominated Analysis time.
-# cv2 (opencv-python) and pydantic are declared in requirements.txt but
-# are not imported anywhere in app/ or main.py, so they are not collected.
+# Only dependencies actually imported by app/ and main.py are declared in
+# requirements.txt, so nothing needs to be excluded or collected by hand.
 hiddenimports = []
 hiddenimports += collect_submodules('loguru')
 
-binaries = []
+# FFmpeg/FFprobe are bundled from vendor/ffmpeg (see scripts/build_windows.ps1), so the
+# installed app needs no FFmpeg on the user's PATH. They go to the "ffmpeg" folder of the
+# bundle, where app/utils/paths.py looks for them first.
+vendor_ffmpeg = Path(SPECPATH) / 'vendor' / 'ffmpeg'
+bundled_ffmpeg = [
+    (str(f), 'ffmpeg')
+    for f in sorted(vendor_ffmpeg.glob('*'))
+    if f.is_file() and f.name.lower().split('.')[0] in ('ffmpeg', 'ffprobe', 'license', 'readme')
+] if vendor_ffmpeg.is_dir() else []
+
+binaries = [item for item in bundled_ffmpeg if Path(item[0]).stem.lower() in ('ffmpeg', 'ffprobe')]
 datas = [
     ('app/ui/themes', 'app/ui/themes'),
     ('app/assets', 'app/assets'),
-    ('config.json', '.'),
-]
+] + [item for item in bundled_ffmpeg if Path(item[0]).stem.lower() not in ('ffmpeg', 'ffprobe')]
+
+# Application icon: used when a real .ico exists (see docs/backlog.md)
+icon_file = Path(SPECPATH) / 'app' / 'assets' / 'icons' / 'app.ico'
 
 a = Analysis(
     ['main.py'],
@@ -44,30 +57,26 @@ a = Analysis(
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=None)
 
+# One-folder build (dist/PHOENIX_Converter/): faster start-up than one-file, nothing is
+# unpacked to %TEMP% on every launch, and the bundled ffmpeg/ folder stays inspectable.
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
     [],
+    exclude_binaries=True,
     name='PHOENIX_Converter',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
+    upx=False,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    # No legitimate icon file exists in the repo (app/assets/icons/ is empty).
-    # Do not invent one — build without a custom icon until a real .ico is
-    # added to the project. See docs/backlog.md.
-    icon=None,
+    # No icon is invented: the build uses app/assets/icons/app.ico only if it exists.
+    icon=str(icon_file) if icon_file.is_file() else None,
 )
 
 coll = COLLECT(
@@ -76,7 +85,7 @@ coll = COLLECT(
     a.zipfiles,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     name='PHOENIX_Converter',
 )

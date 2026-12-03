@@ -1,311 +1,118 @@
-# PHOENIX Converter - Estrutura Completa do Projeto
+# PHOENIX Converter - Estrutura do Projeto
+
+Árvore real do repositório. Detalhes de cada camada: [docs/arquitetura.md](docs/arquitetura.md);
+comentários sobre arquivos não usados: [docs/estrutura.md](docs/estrutura.md).
+
+## Arquivos
 
 ```
 phoenix-converter/
-├── main.py                           # Ponto de entrada principal
-├── config.json                       # Configurações da aplicação
-├── phoenix.db                        # Banco de dados SQLite (criado automaticamente)
-├── requirements.txt                  # Dependências Python
-├── pyinstaller.spec                  # Configuração PyInstaller
-├── .gitignore                        # Git ignore rules
-├── README.md                         # Documentação principal
-├── BUILD.md                          # Instruções de build
-├── INSTALLATION.md                   # Guia de instalação
-├── PROJECT_STRUCTURE.md              # Este arquivo
-├── LICENSE                           # Licença MIT
+├── main.py                       # Ponto de entrada (QApplication, splash, init de serviços)
+├── phoenix.db                     # Banco SQLite (gerado em runtime)
+├── requirements.txt
+├── pyinstaller.spec
+├── LICENSE                        # MIT (existe; PROJECT_STRUCTURE.md também cita, ok)
+├── .gitignore
+├── CLAUDE.md                      # Este índice (novo)
+├── README.md, BUILD.md, INSTALLATION.md, QUICK_START.md, PROJECT_STRUCTURE.md, CHANGELOG.md
+│                                  # Documentação de usuário/dev (alinhada ao código)
+├── REFACTORING_PLAN.md            # Plano antigo (já parcialmente implementado)
 │
-├── app/                              # Módulo principal da aplicação
+├── app/
 │   ├── __init__.py
-│   │
-│   ├── controllers/                  # Controllers (Lógica de negócio)
+│   ├── assets/
 │   │   ├── __init__.py
-│   │   ├── base_controller.py        # Controlador base
-│   │   ├── conversion_controller.py  # Controlador de conversões
-│   │   ├── dashboard_controller.py   # Controlador de dashboard
-│   │   ├── queue_controller.py       # Controlador de fila
-│   │   ├── settings_controller.py    # Controlador de configurações
-│   │   └── home_controller.py        # Controlador de home page
+│   │   └── icons/                 # Pasta existe mas está VAZIA (nenhum ícone versionado)
 │   │
-│   ├── models/                       # Models (Estruturas de dados)
-│   │   ├── __init__.py
-│   │   ├── base_model.py             # Model base com timestamps
-│   │   ├── conversion_model.py       # Modelo de conversão
-│   │   ├── queue_model.py            # Modelo de fila
-│   │   ├── preset_model.py           # Modelo de preset
-│   │   ├── setting_model.py          # Modelo de configuração
-│   │   ├── favorite_model.py         # Modelo de favoritos
-│   │   └── statistics_model.py       # Modelo de estatísticas
+│   ├── controllers/
+│   │   ├── conversion_controller.py
+│   │   ├── dashboard_controller.py
+│   │   ├── queue_controller.py    # Não usado por nenhuma tela (ver arquitetura.md)
+│   │   └── settings_controller.py
 │   │
-│   ├── services/                     # Services (Serviços de negócio)
-│   │   ├── __init__.py
-│   │   ├── base_service.py           # Serviço base
-│   │   ├── conversion_service.py     # Serviço de conversão
-│   │   ├── ffmpeg_service.py         # Serviço de integração FFmpeg
-│   │   ├── gpu_service.py            # Serviço de detecção GPU
-│   │   ├── queue_service.py          # Serviço de gerenciamento de fila
-│   │   ├── logging_service.py        # Serviço de logging
-│   │   ├── settings_service.py       # Serviço de configurações
-│   │   ├── notification_service.py   # Serviço de notificações
-│   │   ├── file_service.py           # Serviço de operações com arquivos
-│   │   └── statistics_service.py     # Serviço de estatísticas
+│   ├── models/
+│   │   ├── conversion_model.py    # ConversionTask, ConversionHistory
+│   │   ├── queue_model.py         # QueueItem
+│   │   └── settings_model.py      # Settings, ConversionPreset
 │   │
-│   ├── repositories/                 # Repositories (Acesso a dados)
-│   │   ├── __init__.py
-│   │   ├── base_repository.py        # Repositório base
-│   │   ├── conversion_repository.py  # Repositório de conversões
-│   │   ├── queue_repository.py       # Repositório de fila
-│   │   ├── preset_repository.py      # Repositório de presets
-│   │   ├── setting_repository.py     # Repositório de configurações
-│   │   ├── favorite_repository.py    # Repositório de favoritos
-│   │   └── statistics_repository.py  # Repositório de estatísticas
+│   ├── services/
+│   │   ├── conversion_service.py
+│   │   ├── ffmpeg_service.py
+│   │   ├── gpu_service.py
+│   │   ├── logging_service.py
+│   │   ├── notification_service.py
+│   │   ├── queue_service.py       # Não usado (duplica state_manager.py)
+│   │   └── state_manager.py       # ConversionStateManager — fila ativa real
 │   │
-│   ├── workers/                      # Workers (Threads de background)
-│   │   ├── __init__.py
-│   │   ├── base_worker.py            # Worker base
-│   │   ├── conversion_worker.py      # Worker de conversão
-│   │   ├── queue_worker.py           # Worker de fila
-│   │   ├── progress_worker.py        # Worker de progresso
-│   │   └── cleanup_worker.py         # Worker de limpeza
+│   ├── repositories/
+│   │   ├── conversion_repository.py
+│   │   ├── queue_repository.py    # Não usado
+│   │   └── settings_repository.py # Também guarda presets (ConversionPreset)
 │   │
-│   ├── utils/                        # Utilidades
-│   │   ├── __init__.py
-│   │   ├── constants.py              # Constantes da aplicação
-│   │   ├── exceptions.py             # Exceções customizadas
-│   │   ├── system_utils.py           # Utilitários de sistema
-│   │   ├── file_utils.py             # Utilitários de arquivo
-│   │   ├── validators.py             # Validadores
-│   │   ├── formatters.py             # Formatadores
-│   │   ├── decorators.py             # Decoradores úteis
-│   │   └── helpers.py                # Funções helper
+│   ├── workers/
+│   │   ├── conversion_worker.py   # QRunnable — executa 1 conversão
+│   │   ├── progress_worker.py     # QThread — não referenciado por nenhum outro módulo
+│   │   └── queue_worker.py        # Scheduler reativo (thread Python + QThreadPool)
 │   │
-│   ├── database/                     # Camada de banco de dados
-│   │   ├── __init__.py
-│   │   ├── database_manager.py       # Gerenciador principal de BD
-│   │   ├── migrations.py             # Migrações de schema
-│   │   └── connection_pool.py        # Pool de conexões
+│   ├── utils/
+│   │   ├── constants.py
+│   │   ├── exceptions.py
+│   │   ├── file_utils.py
+│   │   ├── system_utils.py
+│   │   └── validators.py
 │   │
-│   └── ui/                           # Interface de usuário
-│       ├── __init__.py
-│       ├── main_window.py            # Janela principal
-│       ├── base_page.py              # Página base
-│       │
-│       ├── pages/                    # Páginas da aplicação
-│       │   ├── __init__.py
-│       │   ├── home_page.py          # Página inicial/Dashboard
-│       │   ├── converter_page.py     # Página de conversão
-│       │   ├── queue_page.py         # Página de fila
-│       │   ├── history_page.py       # Página de histórico
-│       │   ├── settings_page.py      # Página de configurações
-│       │   ├── about_page.py         # Página sobre
-│       │   └── help_page.py          # Página de ajuda
-│       │
-│       ├── components/               # Componentes reutilizáveis
-│       │   ├── __init__.py
-│       │   ├── sidebar.py            # Barra lateral
-│       │   ├── navbar.py             # Barra de navegação
-│       │   ├── file_picker.py        # Seletor de arquivos
-│       │   ├── conversion_card.py    # Card de conversão
-│       │   ├── progress_bar.py       # Barra de progresso moderna
-│       │   ├── stat_widget.py        # Widget de estatísticas
-│       │   ├── setting_group.py      # Grupo de configurações
-│       │   ├── preset_selector.py    # Seletor de presets
-│       │   ├── quality_slider.py     # Slider de qualidade
-│       │   ├── button.py             # Botão customizado
-│       │   ├── input_field.py        # Campo de entrada customizado
-│       │   ├── dropdown.py           # Dropdown customizado
-│       │   ├── dialog.py             # Diálogo customizado
-│       │   ├── loading_spinner.py    # Spinner de carregamento
-│       │   └── tooltip.py            # Tooltip customizado
-│       │
-│       └── themes/                   # Temas e estilos
-│           ├── __init__.py
-│           ├── theme_manager.py      # Gerenciador de temas
-│           ├── dark_theme.qss        # Tema dark (QSS)
-│           ├── light_theme.qss       # Tema light (QSS)
-│           ├── colors.py             # Paleta de cores
-│           └── fonts.py              # Configurações de fontes
+│   ├── database/
+│   │   ├── database_manager.py
+│   │   └── migrations.py
+│   │
+│   └── ui/
+│       ├── main_window.py
+│       ├── pages/
+│       │   ├── home_page.py
+│       │   ├── conversion_page.py
+│       │   ├── dashboard_page.py   # Faz o papel de "Histórico" na sidebar
+│       │   └── settings_page.py
+│       ├── components/
+│       │   ├── custom_button.py
+│       │   ├── custom_input.py
+│       │   ├── file_list_item.py
+│       │   ├── file_selector.py
+│       │   ├── preset_card.py
+│       │   ├── progress_card.py    # Exportado em components/__init__.py, mas não importado por nenhuma page
+│       │   ├── queue_list_item.py
+│       │   ├── status_badge.py     # Exportado em components/__init__.py, mas não importado por nenhuma page
+│       │   ├── system_monitor.py
+│       │   └── toast_notification.py
+│       └── themes/
+│           └── theme_manager.py    # ThemeManager + PremiumColors (sem arquivos .qss separados)
 │
-├── logs/                             # Diretório de logs
-│   └── phoenix.log                   # Arquivo de log principal
-│
-├── temp/                             # Diretório temporário
-│   └── .gitkeep                      # Placeholder
-│
-├── assets/                           # Recursos da aplicação
-│   ├── __init__.py
-│   ├── icons/                        # Ícones
-│   │   ├── logo.png                  # Logo da aplicação
-│   │   ├── home.svg                  # Ícone home
-│   │   ├── convert.svg               # Ícone conversão
-│   │   ├── settings.svg              # Ícone configurações
-│   │   ├── history.svg               # Ícone histórico
-│   │   ├── queue.svg                 # Ícone fila
-│   │   └── more.svg                  # Mais ícones
-│   │
-│   └── images/                       # Imagens
-│       ├── splash.png                # Tela de splash
-│       └── placeholder.png           # Imagem placeholder
-│
-└── docs/                             # Documentação
-    ├── API.md                        # Documentação de API
-    ├── ARCHITECTURE.md               # Arquitetura detalhada
-    ├── CONTRIBUTING.md               # Guia de contribuição
-    ├── FAQ.md                        # Perguntas frequentes
-    ├── PERFORMANCE.md                # Guia de performance
-    └── TROUBLESHOOTING.md            # Troubleshooting
+└── tests/
+    ├── conftest.py                 # fixtures: qapp, fresh_state_manager, controller (SQLite temporário)
+    ├── data/                       # (ignorado pelo git) DAV real para test_real_dav.py
+    ├── test_file_selector.py
+    ├── test_conversion_controller.py
+    ├── test_conversion_history.py
+    ├── test_pause_resume.py
+    ├── test_pause_ui.py
+    ├── test_dav_fast_path.py
+    ├── test_real_dav.py
+    └── test_project_consistency.py  # versão única, disco mínimo, deps vs imports
 ```
 
-## Descrição por Camada
+## Camadas
 
-### Controllers (app/controllers/)
-Responsáveis pela lógica de negócio e orquestração das operações.
-- Recebem input da UI
-- Coordenam services
-- Retornam dados para views
+`MainWindow` (UI) → `ConversionController` → `ConversionStateManager` (fila em memória, fonte da
+verdade) → `QueueWorker` (scheduler) → `ConversionWorker` → `ConversionService` →
+`FFmpegService`. O histórico em SQLite é atualizado pelo `ConversionController` a partir dos sinais
+do `ConversionStateManager`.
 
-### Models (app/models/)
-Estrutura de dados e entidades de domínio.
-- Representam conceitos do negócio
-- Contêm validações básicas
-- Herdam de BaseModel
+## Configuração
 
-### Services (app/services/)
-Lógica de negócio e operações específicas.
-- Isolam funcionalidade complexa
-- Reutilizáveis entre controllers
-- Testáveis independentemente
+Não há arquivo de configuração externo. Valores fixos estão em `app/utils/constants.py` (por
+exemplo `MAX_CONCURRENT_CONVERSIONS = 2`, `MIN_DISK_SPACE_GB = 2`, `TEMP_FILE_RETENTION_DAYS = 1`);
+opções do usuário ficam na página **Configurações** e no banco SQLite. O aplicativo não lê
+variáveis de ambiente `PHOENIX_*`.
 
-### Repositories (app/repositories/)
-Acesso a dados persistidos.
-- CRUD operations
-- Queries complexas
-- Abstração do banco
+## Build
 
-### Workers (app/workers/)
-Operações assíncronas em background.
-- QThread subclasses
-- Signal/slot communication
-- Não bloqueiam UI
-
-### Utils (app/utils/)
-Funções auxiliares e utilitários.
-- Sem estado
-- Reutilizáveis
-- Independentes do framework
-
-### Database (app/database/)
-Gerenciamento de banco de dados.
-- Conexões
-- Migrações
-- Pool management
-
-### UI (app/ui/)
-Interface visual e componentes.
-- Pages: Telas inteiras
-- Components: Widgets reutilizáveis
-- Themes: Estilos e temas
-
-## Fluxo de Dados
-
-```
-UI (Pages) → Controllers → Services → Repositories → Database
-   ↓
-Workers (QThread) → FFmpeg/System Operations
-   ↓
-Signals/Slots → Update UI
-```
-
-## Convenções de Código
-
-### Imports
-```python
-from typing import Optional, List
-from pathlib import Path
-from PySide6.QtCore import Qt, Signal
-from app.models import ConversionModel
-```
-
-### Docstrings
-```python
-def process_file(self, path: str) -> bool:
-    """
-    Process a single file.
-    
-    Args:
-        path: File path to process
-        
-    Returns:
-        True if successful, False otherwise
-        
-    Raises:
-        FileNotFoundError: If file doesn't exist
-    """
-```
-
-### Type Hints
-Todas as funções devem ter type hints completos.
-
-### Naming
-- Classes: `PascalCase`
-- Funções: `snake_case`
-- Constantes: `UPPER_SNAKE_CASE`
-- Private: `_leading_underscore`
-
-## Database Schema
-
-### conversions
-- id (PRIMARY KEY)
-- input_file (TEXT)
-- output_file (TEXT)
-- status (ENUM)
-- progress (FLOAT)
-- created_at (TIMESTAMP)
-- completed_at (TIMESTAMP)
-
-### settings
-- key (TEXT PRIMARY KEY)
-- value (TEXT)
-- type (TEXT)
-
-### queue
-- id (PRIMARY KEY)
-- conversion_id (FOREIGN KEY)
-- position (INTEGER)
-- status (ENUM)
-- priority (INTEGER)
-
-### presets
-- id (PRIMARY KEY)
-- name (TEXT)
-- codec (TEXT)
-- quality (TEXT)
-- config (JSON)
-
-### favorites
-- id (PRIMARY KEY)
-- preset_id (FOREIGN KEY)
-- user_created (BOOLEAN)
-
-## Build & Distribution
-
-### PyInstaller
-- spec file: `pyinstaller.spec`
-- Output: `dist/PHOENIX_Converter/`
-- Suporta: Windows EXE, macOS App, Linux Binary
-
-## Variáveis de Ambiente Suportadas
-
-```bash
-PHOENIX_DEBUG=1              # Modo debug
-PHOENIX_CONFIG=config.json   # Arquivo de config customizado
-PHOENIX_LOG_LEVEL=DEBUG      # Nível de logging
-PHOENIX_TEMP_DIR=/custom/tmp # Diretório temporário
-```
-
-## Performance Targets
-
-- **UI Response**: < 100ms
-- **File Open**: < 500ms
-- **Conversion Start**: < 1s
-- **Memory**: < 500MB base
-- **GPU Utilization**: 70-90% quando ativo
+`pyinstaller pyinstaller.spec` → `dist/PHOENIX_Converter/`. Ver [BUILD.md](BUILD.md).

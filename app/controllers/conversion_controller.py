@@ -1,9 +1,12 @@
 """Controller for conversion operations"""
 
-from typing import Optional, Callable
+import os
+from datetime import datetime
+from typing import Dict, Optional, Callable
 from PySide6.QtCore import QObject, Signal
 
-from app.models.conversion_model import ConversionTask
+from app.models.conversion_model import ConversionHistory, ConversionTask
+from app.utils.constants import ConversionState
 from app.services.conversion_service import ConversionService
 from app.services.state_manager import ConversionStateManager
 from app.repositories.conversion_repository import ConversionRepository
@@ -28,6 +31,15 @@ class ConversionController(QObject):
         self._db_manager = DatabaseManager()
         self._conversion_repo = ConversionRepository(self._db_manager.get_connection())
         self._logger = LoggingService.get_logger()
+
+        # task_id -> ConversionHistory (the row persisted for that task)
+        self._history: Dict[str, ConversionHistory] = {}
+
+        # Keep the persisted history in sync with the real task lifecycle
+        self._state_manager.job_started.connect(self._on_job_started)
+        self._state_manager.job_completed.connect(self._on_job_completed)
+        self._state_manager.job_failed.connect(self._on_job_failed)
+        self._state_manager.job_canceled.connect(self._on_job_canceled)
     
     def create_and_queue_conversion(
         self,
@@ -46,11 +58,8 @@ class ConversionController(QObject):
                 **kwargs
             )
             
-            # Add to queue
-            queue_item = self._state_manager.add_to_queue(task)
-            
-            # Save to history
-            from app.models.conversion_model import ConversionHistory
+            # Save to history first, so the lifecycle signals emitted as soon as the
+            # task is queued always find the row to update
             history = ConversionHistory(
                 input_path=task.input_path,
                 output_path=task.output_path,
@@ -61,9 +70,24 @@ class ConversionController(QObject):
                 bitrate_audio=task.bitrate_audio,
                 fps=task.fps,
                 resolution=task.resolution,
-                state="queued"
+                state=ConversionState.QUEUED.value,
+                file_size_input=self._file_size(task.input_path),
             )
-            self._conversion_repo.insert(history)
+            history.id = self._conversion_repo.insert(history)
+            self._history[task.task_id] = history
+
+            try:
+                self._state_manager.add_to_queue(task)
+            except Exception:
+                # Never leave a "queued" row behind for a task that was not queued
+                self._update_history(
+                    task.task_id,
+                    state=ConversionState.FAILED.value,
+                    end_time=datetime.now(),
+                    error_message="Não foi possível enfileirar a tarefa",
+                )
+                self._history.pop(task.task_id, None)
+                raise
             
             self._logger.info(f"Conversion queued: {task.task_id}")
             return task.task_id
@@ -72,6 +96,61 @@ class ConversionController(QObject):
             self._logger.error(f"Error creating conversion: {e}")
             raise
     
+    @staticmethod
+    def _file_size(path: str) -> Optional[int]:
+        try:
+            return os.path.getsize(path)
+        except OSError:
+            return None
+
+    def _update_history(self, task_id: str, **changes) -> None:
+        """Apply changes to the persisted history row of a task"""
+        history = self._history.get(task_id)
+        if history is None:
+            return
+        for name, value in changes.items():
+            setattr(history, name, value)
+        try:
+            self._conversion_repo.update(history)
+        except Exception as e:
+            self._logger.error(f"Error updating conversion history {task_id}: {e}")
+
+    def _on_job_started(self, task_id: str) -> None:
+        self._update_history(
+            task_id,
+            state=ConversionState.PROCESSING.value,
+            start_time=datetime.now(),
+            error_message=None,
+        )
+
+    def _on_job_completed(self, task_id: str, output_path: str) -> None:
+        self._update_history(
+            task_id,
+            state=ConversionState.COMPLETED.value,
+            progress=100.0,
+            end_time=datetime.now(),
+            file_size_output=self._file_size(output_path),
+            error_message=None,
+        )
+        self._history.pop(task_id, None)
+
+    def _on_job_failed(self, task_id: str, error_message: str) -> None:
+        self._update_history(
+            task_id,
+            state=ConversionState.FAILED.value,
+            end_time=datetime.now(),
+            error_message=error_message,
+        )
+        self._history.pop(task_id, None)
+
+    def _on_job_canceled(self, task_id: str) -> None:
+        self._update_history(
+            task_id,
+            state=ConversionState.CANCELLED.value,
+            end_time=datetime.now(),
+        )
+        self._history.pop(task_id, None)
+
     def get_conversion_status(self, task_id: str) -> dict:
         """Get conversion status"""
         queue_items = self._state_manager.get_all_items()
@@ -95,6 +174,14 @@ class ConversionController(QObject):
             self._logger.error(f"Error cancelling conversion: {e}")
             return False
     
+    def pause_conversion(self, task_id: str) -> bool:
+        """Pause a running conversion. False if it is not running"""
+        return self._state_manager.mark_paused(task_id)
+
+    def resume_conversion(self, task_id: str) -> bool:
+        """Resume a paused conversion. False if it is not paused"""
+        return self._state_manager.resume_task(task_id)
+
     def get_queue_status(self) -> dict:
         """Get queue status"""
         return self._state_manager.get_queue_status()

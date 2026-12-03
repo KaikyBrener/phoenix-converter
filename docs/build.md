@@ -4,14 +4,11 @@
 
 - Python 3.12+ (declarado em `requirements.txt` e `main.py`; não há checagem de versão em
   runtime).
-- FFmpeg + FFprobe no PATH — **checado em runtime** em `main.py` (`check_ffmpeg_available`);
-  se ausente, a aplicação recusa abrir.
-- Dependências em `requirements.txt`: `PySide6==6.7.0`, `opencv-python==4.9.0.80`,
-  `psutil==5.9.8`, `loguru==0.7.2`, `pydantic==2.6.4`, `numpy==1.26.4`, mais ferramentas de
-  dev/build (`pytest`, `pytest-cov`, `black`, `flake8`, `mypy`, `pylint`, `PyInstaller`, `wheel`,
-  `setuptools`).
-  - `opencv-python`, `pydantic` e `numpy` **não têm nenhum import correspondente em `app/`**
-    (confirmado por busca). Ver `docs/backlog.md`.
+- FFmpeg + FFprobe — **checados em runtime** em `main.py` (`check_ffmpeg_available`); se ausentes,
+  a aplicação recusa abrir. Ordem de busca (`app/utils/paths.py`): pasta `ffmpeg/` do bundle, pasta
+  `ffmpeg/` ao lado do executável, `vendor/ffmpeg/` do projeto e por fim o PATH do sistema.
+- Dependências em `requirements.txt`: `PySide6`, `psutil`, `loguru` (mais ferramentas de dev/build:
+  `pytest`, `pytest-cov`, `black`, `flake8`, `mypy`, `pylint`, `PyInstaller`, `wheel`, `setuptools`).
 
 ## Rodar em desenvolvimento
 
@@ -26,31 +23,68 @@ sugerir isso como solução de troubleshooting).
 
 ## Empacotar (PyInstaller)
 
-Arquivo real: `pyinstaller.spec` (confirmado existir na raiz).
+Windows (recomendado): um script faz tudo (venv, dependências, FFmpeg, testes, build, autoteste).
 
-```bash
-pyinstaller pyinstaller.spec
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1 -SampleDav C:\caminho\arquivo.dav
 ```
 
-Conteúdo confirmado do spec:
-- Ponto de entrada: `main.py`.
-- `datas` inclui `app/ui/themes`, `app/assets`, `config.json`.
-- `hiddenimports` coleta submódulos de `PySide6`, `cv2`, `loguru`, `pydantic`.
-- Ícone do executável: `app/assets/icons/app.ico` — **este arquivo não existe no repositório**
-  (`app/assets/icons/` está vazio). O build do PyInstaller provavelmente falha ou gera o
-  executável sem ícone, dependendo da versão do PyInstaller. Não testado nesta auditoria.
+Manual (qualquer SO): coloque `ffmpeg` e `ffprobe` em `vendor/ffmpeg/` (pasta ignorada pelo git;
+o script baixa o build "essentials" do gyan.dev) e rode `pyinstaller pyinstaller.spec --noconfirm --clean`.
+
+Conteúdo do `pyinstaller.spec` (validado com um build real em Linux):
+- Build **one-folder** (`dist/PHOENIX_Converter/`): o `.spec` antigo misturava one-file e one-folder e
+  o PyInstaller falhava com `Resource ... is not a valid file`. Sem UPX (corrompe DLLs do Qt e
+  dispara falsos positivos de antivírus).
+- `datas`: `app/ui/themes`, `app/assets`. `binaries`: `vendor/ffmpeg/ffmpeg(.exe)` e `ffprobe(.exe)`
+  vão para `ffmpeg/` dentro do bundle (`_internal/ffmpeg/`), de onde `app/utils/paths.py` os usa
+  **antes** do PATH. O app empacotado não precisa de FFmpeg instalado.
+- `hiddenimports` coleta só submódulos de `loguru`.
+- Ícone: `app/assets/icons/app.ico` **se existir**; senão o executável sai sem ícone.
 - Nome do executável/pasta de saída: `PHOENIX_Converter`.
 
-Os documentos antigos (`README.md`, `BUILD.md`, `INSTALLATION.md`) mencionam variações
-divergentes entre si para o nome do arquivo spec (`pyinstaller.spec` vs `phoenix.spec`) — o
-arquivo real no repositório se chama `pyinstaller.spec`.
+### Onde o app grava dados
+
+| Execução | Banco, logs e temporários |
+|---|---|
+| Código-fonte (`python main.py`) | pasta do projeto (`phoenix.db`, `logs/`, `temp/`) |
+| Empacotado, Windows | `%LOCALAPPDATA%\PHOENIX Converter\` |
+| Empacotado, macOS / Linux | `~/Library/Application Support/PHOENIX Converter/` / `~/.local/share/phoenix-converter/` |
+
+Nada é gravado dentro da pasta de instalação (que pode ser somente leitura, como `Program Files`).
+
+### Autoteste (`--selftest`)
+
+```powershell
+dist\PHOENIX_Converter\PHOENIX_Converter.exe --selftest [arquivo.dav]
+```
+
+Sem abrir a interface, verifica ambiente, pastas graváveis, FFmpeg embutido, GPU (testa de fato
+cada encoder `h264/hevc_nvenc/qsv/amf`), banco e **conversões reais** (DAV com áudio G.711 e nome com
+acento por remux e por re-encode, e na GPU se houver). Com um arquivo, converte-o e mostra modo e
+tempo. O relatório é gravado em `selftest.txt` na pasta de dados (o exe não tem console) e o
+código de saída é 0 só se tudo passou.
+
+### Roteiro de teste manual no Windows
+
+1. Rodar `scripts\build_windows.ps1 -SampleDav <seu.dav>` e conferir `RESULTADO: TUDO OK`.
+2. Copiar `dist\PHOENIX_Converter` para um caminho sem permissão de escrita (ex.: `C:\Program Files\`)
+   e abrir o app: deve abrir normalmente e gravar em `%LOCALAPPDATA%\PHOENIX Converter\`.
+3. Abrir em um PC **sem FFmpeg instalado**: deve abrir (usa o embutido).
+4. Converter um `.dav` pela interface: nenhuma janela de console deve piscar; abrir o MP4 no player.
+5. Pausar e retomar uma conversão longa (no Gerenciador de Tarefas o `ffmpeg.exe` fica com CPU 0
+   enquanto pausado); cancelar durante a pausa.
+6. Conferir a aba Histórico: estados `completed`/`failed`/`cancelled` corretos.
+7. Máquina com GPU: o `selftest.txt` lista os encoders funcionais; o log (`logs\phoenix.log`)
+   mostra `Encoder de GPU em uso`.
+8. Pasta/arquivo com acento e espaço (ex.: `Gravações câmera\vídeo ação.dav`).
 
 ## Variáveis de ambiente
 
-`PROJECT_STRUCTURE.md` (documento antigo) lista `PHOENIX_DEBUG`, `PHOENIX_CONFIG`,
-`PHOENIX_LOG_LEVEL`, `PHOENIX_TEMP_DIR` como suportadas. **Nenhuma dessas variáveis é lida em
-nenhum lugar do código** (`app/`, `main.py`) — busca por `os.environ`/`os.getenv` não encontrou
-uso delas. Tratar como não implementado.
+O código não lê nenhuma variável de ambiente `PHOENIX_*` (nem `os.environ`/`os.getenv` para
+configuração). Não há arquivo de configuração externo: valores fixos estão em
+`app/utils/constants.py`.
 
 ## Linha de comando / testes / lint
 
@@ -58,8 +92,8 @@ Comandos documentados em `README.md`/`BUILD.md` e consistentes com o que está e
 `requirements.txt` (ferramentas presentes como dependências de dev):
 
 ```bash
-pytest tests/
-pytest --cov=app tests/
+QT_QPA_PLATFORM=offscreen pytest tests/
+QT_QPA_PLATFORM=offscreen pytest --cov=app tests/
 flake8 app/
 mypy app/
 pylint app/

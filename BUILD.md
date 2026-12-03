@@ -39,33 +39,32 @@ python main.py
 
 ## Building Executable
 
-### Windows EXE
+### Windows (recommended)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
+```
+Creates the venv, installs dependencies, downloads FFmpeg into `vendor\ffmpeg`, runs the tests,
+builds `dist\PHOENIX_Converter\PHOENIX_Converter.exe` (FFmpeg bundled, no installation needed) and
+runs `PHOENIX_Converter.exe --selftest`. Details and a manual test checklist: `docs/build.md`.
+
+### Manual / Linux
 ```bash
-pyinstaller pyinstaller.spec
+mkdir -p vendor/ffmpeg && cp "$(which ffmpeg)" "$(which ffprobe)" vendor/ffmpeg/
+pyinstaller pyinstaller.spec --noconfirm --clean
 ```
 
-Output: `dist/PHOENIX_Converter/PHOENIX_Converter.exe`
+Output: `dist/PHOENIX_Converter/PHOENIX_Converter` (one-folder build).
 
-### macOS App
-```bash
-pyinstaller pyinstaller.spec --onedir
-```
+> macOS: the spec does not build a `.app` bundle and macOS is not validated.
 
-Output: `dist/PHOENIX_Converter.app`
-
-### Linux Binary
-```bash
-pyinstaller pyinstaller.spec
-```
-
-Output: `dist/PHOENIX_Converter/PHOENIX_Converter`
+> FFmpeg builds with x264 are GPL: when you distribute the bundle, keep the FFmpeg `LICENSE`
+> (the build script copies it next to the binaries) and comply with the GPL.
 
 ## Project Structure
 
 ```
 PHOENIX/
 ├── main.py                 # Entry point
-├── config.json            # Configuration file
 ├── phoenix.db             # SQLite database
 ├── requirements.txt       # Python dependencies
 ├── pyinstaller.spec       # PyInstaller configuration
@@ -94,19 +93,16 @@ PHOENIX/
 
 ## Configuration
 
-Edit `config.json` to customize:
-- FFmpeg settings
-- Conversion quality presets
-- UI colors and dimensions
-- Logging configuration
-- GPU acceleration settings
+Settings are code constants in `app/utils/constants.py` (FFmpeg, GPU acceleration, concurrency,
+minimum free disk space, logging). There is no `config.json`; user options are edited in the
+**Configurações** page of the app.
 
 ## Database
 
 The application automatically creates and manages:
 - `conversions` - Conversion history
 - `settings` - User settings
-- `queue` - Conversion queue
+- `queue` - (unused; the active queue is in memory)
 - `presets` - Conversion presets
 - `favorites` - Favorite conversions
 
@@ -148,8 +144,8 @@ The application automatically creates and manages:
 
 ### Testing
 ```bash
-pytest tests/
-pytest --cov=app tests/
+QT_QPA_PLATFORM=offscreen pytest tests/        # offscreen: no display needed (Linux/CI)
+QT_QPA_PLATFORM=offscreen pytest --cov=app tests/   # coverage (see docs/testes.md for what is covered)
 ```
 
 ### Linting

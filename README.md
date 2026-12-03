@@ -10,7 +10,7 @@ A high-performance desktop application for video and audio conversion with GPU a
 - Batch conversion with intelligent queue management
 - 100% local processing - no cloud, no data upload
 - GPU acceleration (NVIDIA, Intel, AMD)
-- Conversion presets (YouTube, Instagram, Portable, HQ)
+- Quality presets (Medium, High, Low, CCTV for `.dav`, Custom)
 - Detailed conversion history and statistics
 - Modern dark theme interface
 
@@ -99,7 +99,7 @@ For detailed build instructions, see [BUILD.md](BUILD.md)
 - `ConversionController`: Conversion operations
 - `DashboardController`: Statistics and history
 - `SettingsController`: Configuration management
-- `QueueController`: Queue operations
+- `QueueController`: Queue operations (not used by the UI; the active path is `ConversionController` → `ConversionStateManager`)
 
 **Workers**
 - `ConversionWorker`: Background conversion thread
@@ -115,42 +115,23 @@ For detailed build instructions, see [BUILD.md](BUILD.md)
 
 ## Configuration
 
-### config.json
+Configuration lives in code, in `app/utils/constants.py` (concurrency, FFmpeg, GPU, disk,
+logging, allowed formats). There is no external configuration file. Relevant defaults:
 
-Customize application behavior:
+- Concurrent conversions: 2 (`MAX_CONCURRENT_CONVERSIONS`)
+- Minimum free disk space on the output drive: 2 GB (`MIN_DISK_SPACE_GB`)
+- Temporary files retention: 1 day (`TEMP_FILE_RETENTION_DAYS`)
 
-```json
-{
-  "app": {
-    "name": "PHOENIX Converter",
-    "version": "1.0.0",
-    "theme": "dark",
-    "language": "pt-BR"
-  },
-  "conversion": {
-    "max_concurrent": 2,
-    "output_format": "mp4",
-    "gpu_enabled": true
-  },
-  "ffmpeg": {
-    "preset": "medium",
-    "gpu_acceleration": {
-      "nvidia": "cuda",
-      "intel": "qsv",
-      "amd": "amf"
-    }
-  }
-}
-```
+User-editable options (output folder, conversion presets) are in the **Configurações** page and
+stored in the SQLite database.
 
 ## Database
 
 Automatically managed SQLite database with tables:
-- `conversions` - Conversion history
+- `conversions` - Conversion history (updated as each conversion starts, completes, fails or is cancelled)
 - `settings` - User settings
-- `queue` - Active conversion queue
-- `presets` - Conversion presets
-- `favorites` - Favorite conversions
+- `presets` - Conversion presets (edited in Configurações)
+- `queue`, `favorites` - created but not used by the current UI (the active queue lives in memory)
 
 ## Logging
 

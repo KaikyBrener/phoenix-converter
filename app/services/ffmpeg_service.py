@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Optional, Callable, Dict, Tuple
 import re
 
+try:
+    import psutil
+except ImportError:  # pause/resume of the FFmpeg process is then unavailable
+    psutil = None
+
 from app.utils.exceptions import (
     FFmpegException,
     FileValidationException,
@@ -20,6 +25,7 @@ from app.utils.constants import (
     FFMPEG_TIMEOUT,
     FFMPEG_BUFFER_SIZE,
 )
+from app.utils.process_utils import subprocess_kwargs
 from .logging_service import LoggingService
 
 
@@ -46,6 +52,7 @@ class FFmpegService:
                 [FFMPEG_EXECUTABLE, '-version'],
                 capture_output=True,
                 timeout=5,
+                **subprocess_kwargs(),
             )
             if result.returncode != 0:
                 raise FFmpegException("FFmpeg não respondeu corretamente")
@@ -64,6 +71,7 @@ class FFmpegService:
                 [FFMPEG_PROBE_EXECUTABLE, '-version'],
                 capture_output=True,
                 timeout=5,
+                **subprocess_kwargs(),
             )
             if result.returncode != 0:
                 self._logger.warning("FFprobe não está disponível")
@@ -86,8 +94,8 @@ class FFmpegService:
                     filepath,
                 ],
                 capture_output=True,
-                text=True,
                 timeout=10,
+                **subprocess_kwargs(text=True),
             )
             
             if result.returncode != 0:
@@ -127,13 +135,50 @@ class FFmpegService:
             self._logger.error(f"Erro ao obter duração: {e}")
             return None
             
-    def _create_watchdog(self, process: subprocess.Popen, cancel_event: threading.Event, output_path: str) -> threading.Thread:
-        """Creates a watchdog thread to kill the process safely if cancelled"""
+    def _create_watchdog(
+        self,
+        process: subprocess.Popen,
+        cancel_event: Optional[threading.Event],
+        output_path: str,
+        pause_event: Optional[threading.Event] = None,
+    ) -> threading.Thread:
+        """Watch the FFmpeg process: suspend/resume it on pause, kill it on cancel.
+
+        Pausing really suspends the process (psutil: SIGSTOP/SIGCONT on POSIX,
+        NtSuspendProcess on Windows), so FFmpeg stops using CPU/GPU instead of
+        just having its output ignored.
+        """
         def watchdog_loop():
+            proc = None
+            suspended = False
+            if psutil is None:
+                if pause_event is not None:
+                    self._logger.warning("psutil indisponível: pausa não será aplicada ao FFmpeg")
+            else:
+                try:
+                    proc = psutil.Process(process.pid)
+                except psutil.Error as e:
+                    self._logger.warning(f"Could not attach to FFmpeg process: {e}")
+
+            def set_suspended(value: bool) -> None:
+                nonlocal suspended
+                if proc is None or value == suspended:
+                    return
+                try:
+                    proc.suspend() if value else proc.resume()
+                    suspended = value
+                    self._logger.info(
+                        f"FFmpeg process {process.pid} {'suspended' if value else 'resumed'}"
+                    )
+                except psutil.Error as e:
+                    self._logger.warning(f"Could not change FFmpeg process state: {e}")
+
             while process.poll() is None:
-                if cancel_event.is_set():
+                if cancel_event is not None and cancel_event.is_set():
                     self._logger.info(f"Cancel event detected. Terminating process {process.pid}")
                     try:
+                        # A stopped process cannot handle termination: wake it first
+                        set_suspended(False)
                         process.terminate()
                         try:
                             process.wait(timeout=3.0)
@@ -149,7 +194,11 @@ class FFmpegService:
                     except Exception as e:
                         self._logger.error(f"Error during process cancellation: {e}")
                     break
-                time.sleep(0.5)
+
+                if pause_event is not None:
+                    set_suspended(pause_event.is_set())
+
+                time.sleep(0.2)
                 
         thread = threading.Thread(target=watchdog_loop, daemon=True)
         thread.start()
@@ -171,13 +220,13 @@ class FFmpegService:
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            universal_newlines=True,
             bufsize=FFMPEG_BUFFER_SIZE,
+            **subprocess_kwargs(text=True),
         )
         
-        # Start watchdog to handle cancellation
-        if cancel_event:
-            self._create_watchdog(process, cancel_event, output_path)
+        # Start watchdog to handle cancellation and pause/resume
+        if cancel_event or pause_event:
+            self._create_watchdog(process, cancel_event, output_path, pause_event)
         
         time_pattern = re.compile(r"time=(\d+):(\d+):(\d+\.\d+)")
         stderr_lines = []
@@ -186,11 +235,6 @@ class FFmpegService:
         
         try:
             while True:
-                # Basic pause handling (busy wait)
-                if pause_event and pause_event.is_set():
-                    time.sleep(1)
-                    continue
-                    
                 line = process.stderr.readline()
                 if line == '' and process.poll() is not None:
                     break
@@ -242,6 +286,119 @@ class FFmpegService:
             if process.stderr:
                 process.stderr.close()
     
+    # Audio codecs that can be placed in an MP4 container without re-encoding
+    MP4_COPYABLE_AUDIO = {'aac', 'mp3', 'ac3', 'eac3', 'alac', 'opus'}
+
+    @staticmethod
+    def _first_stream(info: Dict, codec_type: str) -> Optional[Dict]:
+        for stream in info.get('streams', []):
+            if stream.get('codec_type') == codec_type:
+                return stream
+        return None
+
+    @staticmethod
+    def _info_duration(info: Dict) -> Optional[float]:
+        try:
+            return float(info['format']['duration'])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _can_stream_copy(
+        input_path: str,
+        output_path: str,
+        video_stream: Optional[Dict],
+        codec_video: str,
+        resolution: Optional[str],
+    ) -> bool:
+        """True when the video can go into the MP4 as-is (remux, no re-encode).
+
+        DVR exports (.dav) are the main target: they are already H.264/H.265,
+        so remuxing is orders of magnitude faster than re-encoding, whatever
+        the target codec requested.
+        """
+        if not video_stream or resolution or not output_path.lower().endswith('.mp4'):
+            return False
+        source = video_stream.get('codec_name', '')
+        if input_path.lower().endswith('.dav'):
+            return source in ('h264', 'hevc')
+        return (codec_video == 'h264' and source == 'h264') or \
+               (codec_video == 'hevc' and source == 'hevc')
+
+    def _build_copy_command(
+        self,
+        input_path: str,
+        output_path: str,
+        video_stream: Dict,
+        audio_stream: Optional[Dict],
+        bitrate_audio: str,
+    ) -> list:
+        """Remux: copy video, copy audio when MP4-compatible, else only re-encode the audio"""
+        # Tolerate DVR files with missing/odd timestamps
+        cmd = [FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y',
+               '-fflags', '+genpts+igndts', '-i', input_path,
+               '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy']
+        if video_stream.get('codec_name') == 'hevc':
+            cmd.extend(['-tag:v', 'hvc1'])  # needed by Apple/most players for HEVC in MP4
+        if audio_stream and audio_stream.get('codec_name') not in self.MP4_COPYABLE_AUDIO:
+            # e.g. G.711 (pcm_alaw/mulaw) from DVRs: encoding audio is cheap
+            cmd.extend(['-c:a', 'aac', '-b:a', bitrate_audio])
+        else:
+            cmd.extend(['-c:a', 'copy'])
+        cmd.extend(['-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', output_path])
+        return cmd
+
+    def _build_encode_command(
+        self,
+        input_path: str,
+        output_path: str,
+        vcodec_param: str,
+        codec_audio: str,
+        bitrate_video: str,
+        bitrate_audio: str,
+        fps: int,
+        resolution: Optional[str],
+        gpu_acceleration: Optional[Dict],
+    ) -> list:
+        """Full re-encode command (the original, slower path)"""
+        cmd = [FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y']
+        # Add tolerance for bad timestamps (CCTV Mode)
+        cmd.extend(['-fflags', '+igndts+genpts'])
+        cmd.extend(['-i', input_path])
+        cmd.extend(['-c:v', vcodec_param])
+        cmd.extend(['-b:v', bitrate_video])
+        cmd.extend(['-r', str(fps)])
+
+        if resolution and resolution != 'original':
+            cmd.extend(['-s', resolution])
+
+        cmd.extend(['-acodec', gpu_acceleration.get('acodec', codec_audio) if gpu_acceleration else codec_audio])
+        cmd.extend(['-b:a', bitrate_audio])
+
+        # Fast preset for GPU if available
+        if gpu_acceleration and 'nvenc' in vcodec_param:
+            cmd.extend(['-preset', 'p2', '-spatial-aq', '1'])
+        elif not gpu_acceleration:
+            cmd.extend(['-preset', 'fast'])
+
+        cmd.append(output_path)
+        return cmd
+
+    def _copy_output_is_valid(self, output_path: str, source_duration: Optional[float]) -> bool:
+        """Sanity check of a remux: output exists and its duration matches the source"""
+        path = Path(output_path)
+        if not path.exists() or path.stat().st_size == 0:
+            return False
+        if not source_duration:
+            return True
+        try:
+            out_duration = self._info_duration(self.get_media_info(output_path))
+        except Exception:
+            return False
+        if out_duration is None:
+            return False
+        return abs(out_duration - source_duration) <= max(2.0, source_duration * 0.1)
+
     def convert(
         self,
         input_path: str,
@@ -266,63 +423,34 @@ class FFmpegService:
         output_path_obj.parent.mkdir(parents=True, exist_ok=True)
         
         try:
-            duration = self.get_duration(input_path)
-            
-            # SMART STREAM COPY (Phase 2 feature)
-            # Detect original codec
-            is_stream_copy = False
-            video_stream = self.get_video_stream_info(input_path)
-            
+            # One ffprobe call for duration + streams (probing is not free on big files)
+            try:
+                info = self.get_media_info(input_path)
+            except Exception as e:
+                self._logger.error(f"Erro ao ler informações da mídia: {e}")
+                info = {}
+            duration = self._info_duration(info)
+            video_stream = self._first_stream(info, 'video')
+            audio_stream = self._first_stream(info, 'audio')
+
             vcodec_param = codec_video
             if gpu_acceleration:
                 vcodec_param = gpu_acceleration.get('vcodec', codec_video)
-                
-            if video_stream:
-                orig_codec = video_stream.get('codec_name', '')
-                start_time = video_stream.get('start_time', 'N/A')
-                
-                # If output format is mp4 and original is already h264/hevc, and no resolution change
-                if output_path.lower().endswith('.mp4') and not resolution:
-                    # Validate timestamps (Enterprise Stability Feature)
-                    if start_time == 'N/A' and input_path.lower().endswith('.dav'):
-                        self._logger.warning("Smart Stream Copy abortado: Timestamps N/A no DAV.")
-                    elif (codec_video == 'h264' and orig_codec == 'h264') or \
-                         (codec_video == 'hevc' and orig_codec == 'hevc'):
-                        self._logger.info("Smart Stream Copy habilitado. Ignorando reencode.")
-                        is_stream_copy = True
-            
-            # Build FFmpeg command
-            cmd = [FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y']
-            
-            # Add tolerance for bad timestamps (CCTV Mode)
-            cmd.extend(['-fflags', '+igndts+genpts', '-async', '1', '-vsync', '1'])
-            
-            cmd.extend(['-i', input_path])
-            
+
+            is_stream_copy = self._can_stream_copy(
+                input_path, output_path, video_stream, codec_video, resolution
+            )
             if is_stream_copy:
-                cmd.extend(['-c:v', 'copy', '-c:a', 'copy'])
+                self._logger.info("Smart Stream Copy habilitado. Ignorando reencode do vídeo.")
+                cmd = self._build_copy_command(
+                    input_path, str(output_path_obj), video_stream, audio_stream, bitrate_audio
+                )
             else:
-                # Use specified codecs
-                cmd.extend(['-c:v', vcodec_param])
-                cmd.extend(['-b:v', bitrate_video])
-                cmd.extend(['-r', str(fps)])
-                
-                # Add resolution if specified
-                if resolution and resolution != 'original':
-                    cmd.extend(['-s', resolution])
-                
-                # Add audio codec
-                cmd.extend(['-acodec', gpu_acceleration.get('acodec', codec_audio) if gpu_acceleration else codec_audio])
-                cmd.extend(['-b:a', bitrate_audio])
-                
-                # Fast preset for GPU if available
-                if gpu_acceleration and 'nvenc' in vcodec_param:
-                    cmd.extend(['-preset', 'p2', '-spatial-aq', '1'])
-                elif not gpu_acceleration:
-                    cmd.extend(['-preset', 'fast'])
-            
-            cmd.append(str(output_path_obj))
-            
+                cmd = self._build_encode_command(
+                    input_path, str(output_path_obj), vcodec_param, codec_audio,
+                    bitrate_video, bitrate_audio, fps, resolution, gpu_acceleration,
+                )
+
             success, message = self._run_ffmpeg_with_progress(
                 cmd,
                 duration,
@@ -331,7 +459,48 @@ class FFmpegService:
                 cancel_event,
                 pause_event
             )
-            
+
+            cancelled = bool(cancel_event and cancel_event.is_set())
+
+            # A remux can "succeed" with broken timestamps (typical of DVR files):
+            # verify the result and fall back to a real re-encode when it is off.
+            if is_stream_copy and success and not self._copy_output_is_valid(
+                str(output_path_obj), duration
+            ):
+                success, message = False, "Remux produziu duração inválida"
+
+            if is_stream_copy and not success and not cancelled:
+                self._logger.warning(f"Stream copy falhou ({message}); recodificando")
+                cmd = self._build_encode_command(
+                    input_path, str(output_path_obj), vcodec_param, codec_audio,
+                    bitrate_video, bitrate_audio, fps, resolution, gpu_acceleration,
+                )
+                success, message = self._run_ffmpeg_with_progress(
+                    cmd,
+                    duration,
+                    str(output_path_obj),
+                    progress_callback,
+                    cancel_event,
+                    pause_event
+                )
+
+            # A hardware encoder can fail at run time (driver, session limit): retry on the CPU
+            if (not success and gpu_acceleration and not is_stream_copy
+                    and not (cancel_event and cancel_event.is_set())):
+                self._logger.warning(f"Encoder de GPU falhou ({message}); recodificando na CPU")
+                cmd = self._build_encode_command(
+                    input_path, str(output_path_obj), codec_video, codec_audio,
+                    bitrate_video, bitrate_audio, fps, resolution, None,
+                )
+                success, message = self._run_ffmpeg_with_progress(
+                    cmd,
+                    duration,
+                    str(output_path_obj),
+                    progress_callback,
+                    cancel_event,
+                    pause_event
+                )
+
             # Fallback for .dav if needed and not cancelled
             if not success and input_path.lower().endswith('.dav') and not (cancel_event and cancel_event.is_set()):
                 self._logger.warning("Falha na conversão DAV, tentando fallback re-encode seguro")

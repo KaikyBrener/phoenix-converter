@@ -87,7 +87,7 @@ class ConversionService:
             fps=fps,
             resolution=resolution,
             preset=preset,
-            gpu_enabled=gpu_enabled and self._gpu_service.is_gpu_available(),
+            gpu_enabled=gpu_enabled,
         )
         
         self._logger.info(f"Task criada: {task.task_id}")
@@ -104,8 +104,9 @@ class ConversionService:
         try:
             # Prepare GPU acceleration params if enabled
             gpu_params = None
-            if task.gpu_enabled and self._gpu_service.is_gpu_available():
-                gpu_params = self._gpu_service.get_gpu_acceleration_params()
+            if task.gpu_enabled:
+                # Which encoder works is decided by test-encoding, not by vendor detection
+                gpu_params = self._gpu_service.get_gpu_acceleration_params(task.video_codec) or None
             
             # Start conversion
             success, message = self._ffmpeg_service.convert(

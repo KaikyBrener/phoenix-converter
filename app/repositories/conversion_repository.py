@@ -80,11 +80,11 @@ class ConversionRepository:
             cursor = self.db.cursor()
             cursor.execute("""
                 UPDATE conversions SET
-                    state = ?, progress = ?, end_time = ?, error_message = ?,
-                    file_size_output = ?, updated_at = ?
+                    state = ?, progress = ?, start_time = ?, end_time = ?,
+                    error_message = ?, file_size_output = ?, updated_at = ?
                 WHERE id = ?
             """, (
-                history.state, history.progress, history.end_time,
+                history.state, history.progress, history.start_time, history.end_time,
                 history.error_message, history.file_size_output,
                 history.updated_at, history.id
             ))

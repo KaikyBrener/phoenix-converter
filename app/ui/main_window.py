@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QIcon, QFont
 
+from app import __version__
 from app.utils.constants import (
     SIDEBAR_WIDTH, DEFAULT_WINDOW_WIDTH,
     DEFAULT_WINDOW_HEIGHT, ICON_SIZE_LARGE
@@ -121,7 +122,7 @@ class MainWindow(QMainWindow):
         logo_label.setStyleSheet(f"color: {PremiumColors.PRIMARY};")
         layout.addWidget(logo_label)
         
-        version_label = QLabel("v2.0.0 Pro")
+        version_label = QLabel(f"v{__version__} Pro")
         version_label.setStyleSheet(f"color: {PremiumColors.TEXT_SECONDARY}; font-size: 10px; font-weight: bold;")
         layout.addWidget(version_label)
         

@@ -1,0 +1,72 @@
+"""Guards for the doc/code divergences that were fixed: one version, one disk rule, honest deps."""
+
+import re
+from collections import namedtuple
+from pathlib import Path
+
+import pytest
+
+from app import __version__
+from app.utils import validators
+from app.utils.constants import MIN_DISK_SPACE_GB
+from app.utils.exceptions import DiskSpaceException
+
+ROOT = Path(__file__).parent.parent
+GB = 1024 ** 3
+Usage = namedtuple("Usage", "total used free")
+
+
+def _text(relative):
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+def test_version_is_defined_in_a_single_place():
+    assert re.fullmatch(r"\d+\.\d+\.\d+", __version__)
+    # sidebar and startup log read __version__ instead of hardcoding a number
+    assert 'QLabel(f"v{__version__}' in _text("app/ui/main_window.py")
+    assert "v{__version__}" in _text("main.py")
+    assert not re.search(r'"v\d+\.\d+\.\d+', _text("app/ui/main_window.py"))
+    # headers and changelog agree with it
+    assert f"Version: {__version__}" in _text("main.py")
+    assert f"Version: {__version__}" in _text("app/__init__.py")
+    first_release = re.search(r"^## \[(\d+\.\d+\.\d+)\]", _text("CHANGELOG.md"), re.M).group(1)
+    assert first_release == __version__
+
+
+def test_minimum_disk_space_is_2_gb(monkeypatch, tmp_path):
+    assert MIN_DISK_SPACE_GB == 2
+
+    monkeypatch.setattr("shutil.disk_usage", lambda _: Usage(100 * GB, 97 * GB, 3 * GB))
+    assert validators.validate_disk_space(str(tmp_path))[0] is True
+
+    monkeypatch.setattr("shutil.disk_usage", lambda _: Usage(100 * GB, 99 * GB, 1 * GB))
+    with pytest.raises(DiskSpaceException):
+        validators.validate_disk_space(str(tmp_path))
+
+
+def test_config_json_is_gone_and_not_referenced_by_the_build():
+    assert not (ROOT / "config.json").exists()
+    assert "config.json" not in _text("pyinstaller.spec")
+
+
+@pytest.mark.parametrize("module, package", [
+    ("cv2", "opencv-python"),
+    ("numpy", "numpy"),
+    ("pydantic", "pydantic"),
+])
+def test_requirements_match_real_imports(module, package):
+    """A library is declared if and only if the code imports it."""
+    sources = [ROOT / "main.py", *(ROOT / "app").rglob("*.py")]
+    imported = any(
+        re.search(rf"^\s*(import|from)\s+{module}\b", path.read_text(encoding="utf-8"), re.M)
+        for path in sources
+    )
+    declared = re.search(rf"^{re.escape(package)}==", _text("requirements.txt"), re.M) is not None
+    assert imported == declared, f"{package}: imported={imported}, declared={declared}"
+
+
+def test_pyinstaller_spec_builds_a_one_folder_app_without_upx():
+    """The spec used to mix one-file and one-folder modes (the build failed) and used UPX."""
+    spec = _text("pyinstaller.spec")
+    assert "exclude_binaries=True" in spec
+    assert "upx=True" not in spec

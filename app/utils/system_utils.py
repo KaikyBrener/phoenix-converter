@@ -8,7 +8,9 @@ import platform
 import psutil
 from typing import Dict, Optional, List
 
+from .constants import FFMPEG_EXECUTABLE, FFMPEG_PROBE_EXECUTABLE
 from .exceptions import GPUException
+from .process_utils import subprocess_kwargs
 
 
 def get_system_info() -> Dict[str, any]:
@@ -114,10 +116,58 @@ def get_disk_info(path: str = '/') -> Dict[str, any]:
         return {'error': str(e)}
 
 
+def classify_gpu_names(names: List[str]) -> Dict[str, List[str]]:
+    """Group video controller names by vendor ('nvidia', 'intel', 'amd')"""
+    vendors: Dict[str, List[str]] = {'nvidia': [], 'intel': [], 'amd': []}
+    for name in names:
+        lowered = name.lower()
+        if 'nvidia' in lowered or 'geforce' in lowered or 'quadro' in lowered:
+            vendors['nvidia'].append(name)
+        elif 'intel' in lowered:
+            vendors['intel'].append(name)
+        elif 'amd' in lowered or 'radeon' in lowered or lowered.startswith('ati '):
+            vendors['amd'].append(name)
+    return vendors
+
+
+def parse_video_controller_names(output: str) -> List[str]:
+    """Parse the output of PowerShell/WMIC listing video controller names"""
+    names = []
+    for line in output.splitlines():
+        line = line.strip()
+        if line and line.lower() != 'name':  # WMIC prints a "Name" header
+            names.append(line)
+    return names
+
+
+def _run_text(command: List[str], timeout: int = 10) -> Optional[str]:
+    """Run a command and return its stdout, or None if it is missing/fails"""
+    import subprocess
+    try:
+        result = subprocess.run(
+            command, capture_output=True, timeout=timeout, **subprocess_kwargs(text=True)
+        )
+    except Exception:
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def _windows_video_controllers() -> List[str]:
+    """Names of the video controllers on Windows (WMIC is gone from recent Windows 11)"""
+    output = _run_text([
+        'powershell', '-NoProfile', '-NonInteractive', '-Command',
+        'Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }',
+    ])
+    if output is None:
+        output = _run_text(['wmic', 'path', 'win32_videocontroller', 'get', 'name'])
+    return parse_video_controller_names(output or '')
+
+
 def get_gpu_info() -> Dict[str, any]:
     """
-    Get GPU information
-    
+    Detect GPUs by vendor. Detection only tells which vendors are present; whether a
+    hardware encoder actually works is decided by GPUService (it test-encodes).
+
     Returns:
         Dictionary with GPU information
     """
@@ -129,66 +179,32 @@ def get_gpu_info() -> Dict[str, any]:
         'intel': {'available': False, 'devices': []},
         'amd': {'available': False, 'devices': []},
     }
-    
-    # Check NVIDIA GPU
-    try:
-        import subprocess
-        result = subprocess.run(
-            ['nvidia-smi', '--list-gpus'],
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-        if result.returncode == 0:
-            devices = result.stdout.strip().split('\n')
-            gpu_info['nvidia']['available'] = True
-            gpu_info['nvidia']['devices'] = devices
-            gpu_info['available'] = True
-            if devices and not gpu_info['primary_gpu']:
-                gpu_info['primary_gpu'] = 'nvidia'
-    except Exception:
-        pass
-    
-    # Check Intel GPU (Windows)
+
+    found: Dict[str, List[str]] = {'nvidia': [], 'intel': [], 'amd': []}
+
+    # NVIDIA: the driver's own tool is the most reliable signal on every platform
+    output = _run_text(['nvidia-smi', '--list-gpus'], timeout=5)
+    if output and output.strip():
+        found['nvidia'] = [line.strip() for line in output.strip().splitlines() if line.strip()]
+
     if platform.system() == 'Windows':
-        try:
-            import subprocess
-            result = subprocess.run(
-                ['wmic', 'path', 'win32_videocontroller', 'get', 'name'],
-                capture_output=True,
-                text=True,
-                timeout=5
-            )
-            if result.returncode == 0:
-                devices = [line.strip() for line in result.stdout.strip().split('\n') 
-                          if 'Intel' in line or 'AMD' in line]
-                if devices:
-                    gpu_info['intel']['available'] = True
-                    gpu_info['intel']['devices'] = devices
-                    gpu_info['available'] = True
-                    if not gpu_info['primary_gpu']:
-                        gpu_info['primary_gpu'] = 'intel'
-        except Exception:
-            pass
-    
-    # Check AMD GPU
-    try:
-        import subprocess
-        result = subprocess.run(
-            ['rocm-smi'],
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-        if result.returncode == 0:
-            gpu_info['amd']['available'] = True
-            gpu_info['amd']['devices'] = [result.stdout.strip()]
+        for vendor, devices in classify_gpu_names(_windows_video_controllers()).items():
+            if devices and not found[vendor]:
+                found[vendor] = devices
+    else:
+        output = _run_text(['rocm-smi'], timeout=5)
+        if output and output.strip():
+            found['amd'] = [output.strip()]
+
+    # Discrete GPUs first: they are the ones worth encoding on
+    for vendor in ('nvidia', 'amd', 'intel'):
+        if found[vendor]:
+            gpu_info[vendor] = {'available': True, 'devices': found[vendor]}
+            gpu_info['devices'].extend(found[vendor])
             gpu_info['available'] = True
             if not gpu_info['primary_gpu']:
-                gpu_info['primary_gpu'] = 'amd'
-    except Exception:
-        pass
-    
+                gpu_info['primary_gpu'] = vendor
+
     return gpu_info
 
 
@@ -202,9 +218,10 @@ def check_ffmpeg_available() -> bool:
     try:
         import subprocess
         result = subprocess.run(
-            ['ffmpeg', '-version'],
+            [FFMPEG_EXECUTABLE, '-version'],
             capture_output=True,
-            timeout=5
+            timeout=5,
+            **subprocess_kwargs()
         )
         return result.returncode == 0
     except Exception:
@@ -221,9 +238,10 @@ def check_ffprobe_available() -> bool:
     try:
         import subprocess
         result = subprocess.run(
-            ['ffprobe', '-version'],
+            [FFMPEG_PROBE_EXECUTABLE, '-version'],
             capture_output=True,
-            timeout=5
+            timeout=5,
+            **subprocess_kwargs()
         )
         return result.returncode == 0
     except Exception:
@@ -240,9 +258,9 @@ def get_ffmpeg_version() -> Optional[str]:
     try:
         import subprocess
         result = subprocess.run(
-            ['ffmpeg', '-version'],
+            [FFMPEG_EXECUTABLE, '-version'],
             capture_output=True,
-            text=True,
+            **subprocess_kwargs(text=True),
             timeout=5
         )
         if result.returncode == 0:

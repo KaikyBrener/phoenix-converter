@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 PHOENIX Converter - Professional Multimedia Conversion Application
-Version: 1.0.0
+Version: 2.0.0
 
 A high-performance desktop application for video/audio conversion with GPU acceleration.
 Supports DAV to MP4 conversion and many other multimedia formats.
@@ -15,7 +15,6 @@ Requirements:
     - PySide6
     - FFmpeg
     - FFprobe
-    - OpenCV
     - psutil
     - loguru
 
@@ -39,6 +38,7 @@ try:
     import platform
     import psutil
     
+    from app import __version__
     from app.ui.main_window import MainWindow
     from app.services.logging_service import LoggingService
     from app.database.database_manager import DatabaseManager
@@ -76,7 +76,7 @@ class PhoenixApp:
         logger = LoggingService.get_logger()
         
         logger.info("="*80)
-        logger.info("PHOENIX Converter v1.0.0 - Starting")
+        logger.info(f"PHOENIX Converter v{__version__} - Starting")
         logger.info("="*80)
         
         # Log system information
@@ -234,5 +234,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        # Diagnóstico sem abrir a interface: python main.py --selftest [arquivo.dav]
+        from app.selftest import main as selftest_main
+        sys.exit(selftest_main(sys.argv[1:]))
     exit_code = main()
     sys.exit(exit_code)

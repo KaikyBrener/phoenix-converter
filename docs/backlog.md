@@ -2,34 +2,52 @@
 
 Todos os itens abaixo foram confirmados por leitura do código-fonte real (não são hipóteses).
 
+## Resolvidos nesta rodada
+
+- **`ConversionController.get_queue_status()`** — `ConversionStateManager.get_queue_status()`
+  passou a existir (teste em `tests/test_conversion_controller.py`).
+- **Histórico de conversões** — `ConversionController` agora atualiza a linha de `conversions`
+  a cada sinal do `StateManager` (`processing` → `completed`/`failed`/`cancelled`, com
+  `start_time`, `end_time`, `progress`, `error_message` e `file_size_output`). Dashboard e
+  relatório de falhas passam a refletir o resultado real. Testes: `tests/test_conversion_history.py`.
+- **Pausa/retomada** — botão do `QueueListItem` alterna Pausar/Retomar. O `FFmpegService`
+  agora suspende o processo de verdade (`psutil`), em vez de só parar de ler o stderr, e
+  `job_resumed` chega ao `ConversionWorker`. Só tarefas em `processing` podem ser pausadas.
+  Testes: `tests/test_pause_resume.py`, `tests/test_pause_ui.py`.
+- **Cancelar → fila de novo** — o worker reporta cancelamento como falha e `mark_failed`
+  recolocava a tarefa na fila (retry). Agora `mark_failed` ignora tarefas `cancelled`.
+- **Cancelar na fila não cancelava** — a tarefa continuava no `PriorityQueue` e rodava.
+  `get_next_task` agora pula itens que não estão `queued`.
+- **Cancelar durante pausa travava** o loop de leitura do FFmpeg para sempre (busy-wait sem
+  checar cancelamento). O loop foi removido; o watchdog acorda o processo antes de encerrá-lo.
+
+## Divergências resolvidas (2026-12-03)
+
+- Versão única `2.0.0` (`app.__version__`); espaço mínimo em disco 2 GB; `config.json` removido;
+  dependências `opencv-python`/`pydantic`/`numpy` removidas; arquivo vazio `main` removido; docs
+  antigos (`README`, `BUILD`, `INSTALLATION`, `QUICK_START`, `PROJECT_STRUCTURE`) alinhados ao
+  código. Detalhes em `docs/decisoes.md`.
+
+## Produção / Windows
+
+Validado em Linux com build real do PyInstaller (FFmpeg embutido, PATH zerado, dados na pasta do
+usuário, `--selftest` OK). **Ainda não executado no Windows**: usar o roteiro de `docs/build.md`.
+
+- Corrigido: `.spec` misturava one-file e one-folder (o build falhava); dados iam para a pasta de
+  instalação; FFmpeg só no PATH; janela de console piscando em cada chamada do FFmpeg;
+  decodificação de saída pela code page ANSI (quebra com acentos); detecção de GPU via `wmic`
+  (ausente no Windows 11 recente) classificando placa AMD como Intel; encoder de GPU sempre HEVC
+  e sem verificação (agora testa de fato `h264/hevc_nvenc|qsv|amf` e cai para CPU se falhar);
+  opções `-async`/`-vsync` obsoletas; UPX.
+- Não validado: FFmpeg 7.x/8.x (builds recentes do Windows) — só testei com o 6.1 do container;
+  aceleração de GPU em hardware real; assinatura de código (sem assinatura, o SmartScreen avisa);
+  instalador (hoje é uma pasta `.zip`-ável); atualização automática.
+- Licença: builds do FFmpeg com x264 são GPL; ao distribuir, manter o `LICENSE` junto.
+
 ## Bugs latentes
 
-1. **`ConversionController.get_queue_status()` chama um método que não existe.**
-   `app/controllers/conversion_controller.py:100` chama
-   `self._state_manager.get_queue_status()`, mas `ConversionStateManager`
-   (`app/services/state_manager.py`) não define esse método (só tem `broadcast_state()`,
-   `get_all_items()`, etc.). `QueueController` (classe diferente, não usada pela UI) tem um
-   comentário reconhecendo exatamente esse gap ("StateManager doesn't have a direct return
-   get_queue_status method now"). Chamar `ConversionController.get_queue_status()` hoje
-   resultaria em `AttributeError`. **Não é chamado por nenhuma tela atualmente**, então o bug é
-   latente, não ativo — mas vai estourar se alguém conectar essa chamada.
-
-2. **Histórico de conversões nunca é atualizado após a inserção inicial.**
-   `ConversionController.create_and_queue_conversion()` insere uma linha em `conversions` com
-   `state="queued"`. Não há nenhuma chamada a `ConversionRepository.update()` em todo o
-   código-fonte. Resultado: `DashboardController.get_statistics()`,
-   `get_recent_conversions()`, `get_failure_report()` sempre leem registros congelados em
-   `"queued"`, nunca refletindo sucesso/falha real. A tela de Dashboard/Histórico está, na
-   prática, mostrando dados incorretos para qualquer conversão que já tenha sido concluída.
-
-3. **Pausa de conversão não está conectada na UI.** `ConversionPage._on_pause_requested` é
-   `pass`. Toda a infraestrutura de pausa (`ConversionStateManager.mark_paused/resume_task`,
-   `QueueWorker.pause_task`, `ConversionWorker.pause/resume`, `FFmpegService` respeitando
-   `pause_event`) existe e funciona, mas o botão de pausa na UI (`QueueListItem`,
-   `pause_requested`) não dispara nada.
-
-4. **Ícone referenciado no build não existe.** `pyinstaller.spec` referencia
-   `app/assets/icons/app.ico`; a pasta `app/assets/icons/` está vazia no repositório.
+4. **Sem ícone do aplicativo.** O `.spec` usa `app/assets/icons/app.ico` se existir; hoje não existe,
+   então o executável sai sem ícone (basta adicionar o `.ico` e refazer o build).
 
 ## Código morto (definido mas nunca instanciado em runtime)
 
@@ -45,24 +63,6 @@ Todos os itens abaixo foram confirmados por leitura do código-fonte real (não 
 9. `app/workers/progress_worker.py` (`ProgressWorker`, `QThread`) — não referenciado fora do
    próprio pacote.
 10. Tabela `favorites` no banco — sem model, repository ou controller associado.
-11. Arquivo vazio `main` (0 bytes) na raiz do repositório — parece resíduo acidental (talvez de
-    um redirecionamento de saída `python main.py > main`). Não referenciado por nada.
-
-## Dependências declaradas e não usadas
-
-12. `pydantic`, `numpy`, `opencv-python` em `requirements.txt` sem nenhum import correspondente
-    em `app/`. Avaliar se são necessárias ou se podem ser removidas (reduz superfície de
-    instalação e tamanho do build PyInstaller).
-
-## Configuração órfã
-
-13. `config.json` não é lido por nenhum código em `app/` nem em `main.py`. Os valores que
-    "parecem" vir dele (ex.: `max_concurrent`, `gpu_enabled`, formatos permitidos) são na
-    verdade hardcoded como constantes Python em `app/utils/constants.py`, que em alguns casos
-    têm valores diferentes dos do JSON (ex.: espaço mínimo em disco: JSON diz 2 GB, constante
-    Python aplica 10 GB; retenção de temporários: JSON diz implícito em dias diferentes do que a
-    constante usa). Avaliar se a intenção é algum dia ler `config.json` em runtime, ou se o
-    arquivo deveria ser removido/for apenas um artefato de empacotamento.
 
 ## Duplicação de criação de schema
 
@@ -86,4 +86,3 @@ Todos os itens abaixo foram confirmados por leitura do código-fonte real (não 
 - Se existe algum motivo deliberado (ex.: migração em andamento, decisão de produto) para manter
   `QueueService`/`QueueController`/`QueueRepository` no código mesmo sem uso — não há
   comentário, commit message ou documento que explique a intenção.
-- Qual das duas fontes de "versão" (`1.0.0` vs `v2.0.0 Pro`) é a correta para fins de release.
