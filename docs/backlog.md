@@ -75,6 +75,11 @@ usuário, `--selftest` OK). **Ainda não executado no Windows**: usar o roteiro 
 
 ## Configurações salvas mas não aplicadas
 
+17. `ConversionPage` envia `fps=30` fixo para toda conversão (nenhum campo da tela define isso).
+    O `FFmpegService` passou a ignorar esse valor quando ele é maior que a taxa da origem, mas o
+    ideal é a tela não forçar taxa nenhuma a menos que o usuário peça.
+
+
 16. A tela **Configurações** grava `max_concurrent_conversions` e `gpu_enabled` no banco, mas nada
     os lê: `QueueWorker` usa a constante `MAX_CONCURRENT_CONVERSIONS` (2) e `ConversionPage` passa
     `gpu_enabled=True` fixo. Ligar os campos à fila/conversão, ou removê-los da tela.

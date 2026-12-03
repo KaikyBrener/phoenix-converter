@@ -6,9 +6,11 @@ which takes seconds instead of minutes.
 
 ## Features
 
-- **DAV to MP4 by remux**: H.264/H.265 video is copied as-is (bit-identical picture); DVR audio
-  (G.711) is converted to AAC; the result is checked and the app falls back to a full re-encode
-  if the remux looks wrong. Other formats are converted with FFmpeg.
+- **DAV to MP4 by remux**: H.264 video is copied as-is (bit-identical picture, seconds instead of
+  minutes); DVR audio (G.711) is converted to AAC; the result is checked and the app falls back to
+  a full re-encode if the remux looks wrong. **H.265/HEVC recordings are re-encoded to H.264** so
+  the MP4 plays on Windows without the paid HEVC codec — that is slower, but the file opens
+  anywhere. Other formats are converted with FFmpeg.
 - Conversion queue with up to 2 simultaneous conversions, retry logic, pause/resume and cancel
 - GPU acceleration (NVIDIA NVENC, Intel QSV, AMD AMF): the encoder is chosen by test-encoding it,
   and the app falls back to the CPU if it fails
@@ -231,9 +233,10 @@ and install it (`winget install Gyan.FFmpeg`) or put `ffmpeg.exe` and `ffprobe.e
 
 ### Conversion is slow
 
-`.dav` files with H.264/H.265 should convert in seconds (remux). If a file is re-encoded, run the
-self-test with that file: it prints whether it was remuxed or re-encoded. Re-encoding (other codecs,
-changed resolution) is CPU-bound unless a GPU encoder works.
+`.dav` files recorded in H.264 convert in seconds (remux). Files recorded in **H.265/HEVC are
+re-encoded** to H.264 so they play on Windows, which takes real time. Run the self-test with the
+file to see which path it took; `ffprobe seu.dav` also shows the codec. Re-encoding is CPU-bound
+unless a GPU encoder works.
 
 ### GPU not used
 

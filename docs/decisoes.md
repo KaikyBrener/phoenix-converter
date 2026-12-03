@@ -21,9 +21,11 @@ os documentos antigos **não foram apagados**.
    novo (até `max_retries`).
 4. **Smart Stream Copy (remux).** `FFmpegService.convert()` evita reencode do vídeo quando o
    codec de origem já é compatível e não há mudança de resolução. Para `.dav` (DVR), copia
-   `h264` **e** `hevc` para MP4 independentemente do codec de destino pedido (`hvc1` tag no
-   HEVC); áudio é copiado se compatível com MP4, senão só o áudio é recodificado para AAC
-   (G.711 de DVR). Se o remux falhar ou gerar duração divergente do original (>10%), cai
+   o vídeo **somente quando o codec de origem é o pedido** (`hvc1` tag quando a saída é HEVC);
+   áudio é copiado se compatível com MP4, senão só o áudio é recodificado para AAC (G.711 de DVR).
+   Um `.dav` em H.265 chegou a ser copiado mesmo com H.264 pedido: gerava um MP4 que o Windows
+   recusa sem o codec HEVC pago (R$ 3,45 na Store). Playback venceu velocidade — esses arquivos
+   agora são recodificados. Se o remux falhar ou gerar duração divergente do original (>10%), cai
    automaticamente para re-encode. Para outros containers vale a regra antiga (mesmo codec
    de origem e destino). Antes, `.dav` sem timestamps abortava a cópia e sempre recodificava
    (51,6 s contra 0,25 s num arquivo de teste de 2 min, 4 núcleos, sem GPU).

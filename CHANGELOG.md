@@ -3,9 +3,12 @@
 ## [2.0.0] - Em desenvolvimento
 
 ### Added
-- Conversão de `.dav` (DVR) para MP4 por **remux** (sem recodificar o vídeo): H.264/H.265 são
-  copiados, áudio G.711 é recodificado para AAC, o resultado é validado pela duração e cai para
-  re-encode se algo falhar.
+- Conversão de `.dav` (DVR) para MP4 por **remux** (sem recodificar o vídeo) quando a gravação já
+  está no codec pedido; áudio G.711 é recodificado para AAC, o resultado é validado pela duração e
+  cai para re-encode se algo falhar. Gravações em H.265 são recodificadas para H.264, para o MP4
+  abrir no Windows sem o codec HEVC pago.
+- A taxa de quadros nunca é aumentada: a tela pede 30 fps e gravações de CFTV a 10 fps deixaram de
+  ganhar quadros duplicados (mesmo vídeo, 3x menos quadros para codificar).
 - Pausar/Retomar conversões pela UI (suspende o processo do FFmpeg de verdade).
 - Histórico de conversões reflete o resultado real (`processing`, `completed`, `failed`, `cancelled`).
 - Testes automatizados (histórico, pausa/retomada, remux de DAV, DAV real de DVR, consistência do projeto).

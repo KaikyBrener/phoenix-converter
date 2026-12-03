@@ -303,8 +303,40 @@ class FFmpegService:
         except (KeyError, TypeError, ValueError):
             return None
 
+    # Codec aliases that mean the same encoder family
+    _CODEC_ALIASES = {
+        'h264': 'h264', 'avc': 'h264', 'libx264': 'h264', 'x264': 'h264',
+        'hevc': 'hevc', 'h265': 'hevc', 'libx265': 'hevc', 'x265': 'hevc',
+    }
+
+    @classmethod
+    def _normalize_codec(cls, codec: str) -> str:
+        return cls._CODEC_ALIASES.get(str(codec).strip().lower(), str(codec).strip().lower())
+
     @staticmethod
+    def _stream_fps(video_stream: Optional[Dict]) -> Optional[float]:
+        """Frame rate of the source, or None when the file does not say.
+
+        DVR streams often carry two different values (e.g. r_frame_rate 20, avg 10); the
+        highest plausible one is used, so the app never *lowers* the rate by accident.
+        """
+        if not video_stream:
+            return None
+        rates = []
+        for key in ('r_frame_rate', 'avg_frame_rate'):
+            value = video_stream.get(key)
+            try:
+                num, _, den = str(value).partition('/')
+                rate = float(num) / float(den or 1)
+            except (TypeError, ValueError, ZeroDivisionError):
+                continue
+            if 0 < rate <= 1000:
+                rates.append(rate)
+        return max(rates) if rates else None
+
+    @classmethod
     def _can_stream_copy(
+        cls,
         input_path: str,
         output_path: str,
         video_stream: Optional[Dict],
@@ -313,17 +345,14 @@ class FFmpegService:
     ) -> bool:
         """True when the video can go into the MP4 as-is (remux, no re-encode).
 
-        DVR exports (.dav) are the main target: they are already H.264/H.265,
-        so remuxing is orders of magnitude faster than re-encoding, whatever
-        the target codec requested.
+        Only when the source is already in the codec that was asked for. A `.dav` in H.265
+        used to be copied even when H.264 was requested: it produced an MP4 that Windows
+        refuses to play without a paid HEVC codec, so it is re-encoded instead.
         """
         if not video_stream or resolution or not output_path.lower().endswith('.mp4'):
             return False
-        source = video_stream.get('codec_name', '')
-        if input_path.lower().endswith('.dav'):
-            return source in ('h264', 'hevc')
-        return (codec_video == 'h264' and source == 'h264') or \
-               (codec_video == 'hevc' and source == 'hevc')
+        source = cls._normalize_codec(video_stream.get('codec_name', ''))
+        return source in ('h264', 'hevc') and source == cls._normalize_codec(codec_video)
 
     def _build_copy_command(
         self,
@@ -359,6 +388,7 @@ class FFmpegService:
         fps: int,
         resolution: Optional[str],
         gpu_acceleration: Optional[Dict],
+        source_fps: Optional[float] = None,
     ) -> list:
         """Full re-encode command (the original, slower path)"""
         cmd = [FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y']
@@ -367,7 +397,11 @@ class FFmpegService:
         cmd.extend(['-i', input_path])
         cmd.extend(['-c:v', vcodec_param])
         cmd.extend(['-b:v', bitrate_video])
-        cmd.extend(['-r', str(fps)])
+
+        # Only ever lower the frame rate. The UI always asks for 30 fps, and forcing that on
+        # CCTV footage recorded at 10 fps duplicates frames: same video, 3x the frames to encode.
+        if fps and (source_fps is None or fps < source_fps):
+            cmd.extend(['-r', str(fps)])
 
         if resolution and resolution != 'original':
             cmd.extend(['-s', resolution])
@@ -449,6 +483,7 @@ class FFmpegService:
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), vcodec_param, codec_audio,
                     bitrate_video, bitrate_audio, fps, resolution, gpu_acceleration,
+                    self._stream_fps(video_stream),
                 )
 
             success, message = self._run_ffmpeg_with_progress(
@@ -474,6 +509,7 @@ class FFmpegService:
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), vcodec_param, codec_audio,
                     bitrate_video, bitrate_audio, fps, resolution, gpu_acceleration,
+                    self._stream_fps(video_stream),
                 )
                 success, message = self._run_ffmpeg_with_progress(
                     cmd,
@@ -491,6 +527,7 @@ class FFmpegService:
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), codec_video, codec_audio,
                     bitrate_video, bitrate_audio, fps, resolution, None,
+                    self._stream_fps(video_stream),
                 )
                 success, message = self._run_ffmpeg_with_progress(
                     cmd,
@@ -510,7 +547,6 @@ class FFmpegService:
                     '-map', '0:v:0', '-map', '0:a?',
                     '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28',
                     '-c:a', 'aac', '-b:a', '128k',
-                    '-r', str(fps),
                     '-max_muxing_queue_size', '1024',
                     str(output_path_obj),
                 ]
