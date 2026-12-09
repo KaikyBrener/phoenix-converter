@@ -45,8 +45,13 @@ Parâmetros: `-SkipTests`, `-RequireInstaller` (falha se o ISCC não existir), `
 (rótulo do instalador, ex. `2.0.0-rc.1`), `-CertificatePath` (assina exe e instalador com
 `signtool`; senão saem sem assinatura), `-FfmpegVersion`/`-FfmpegSha256`.
 
+Python: o script usa o Python 3.12 (`py -3.12` ou o `python` do PATH, se for 3.12), a versão para
+a qual o lock foi gerado; outra versão 3.12+ só entra, com aviso, se não houver 3.12.
+
 FFmpeg: o script baixa a versão **fixada** (`9.1`, build "essentials" do gyan.dev, URL
-versionada), confere o SHA-256 e falha se não bater; copia `ffmpeg.exe`, `ffprobe.exe`, `LICENSE`
+versionada; se o site falhar — ele já respondeu 503 por alguns minutos —, tenta de novo com
+espera e usa o espelho oficial no GitHub, `GyanD/codexffmpeg`), confere o SHA-256 e falha se não
+bater; copia `ffmpeg.exe`, `ffprobe.exe`, `LICENSE`
 e grava `VERSION` em `vendor/ffmpeg/`. Para trocar de versão, atualize os dois parâmetros e
 `THIRD_PARTY_NOTICES.md` (o FFmpeg embutido é GPL v3: quem distribui deve oferecer o código-fonte
 correspondente).
