@@ -68,6 +68,9 @@ class ConversionStateManager(QObject):
             if not self._accepting:
                 raise RuntimeError("O aplicativo está sendo encerrado: nenhuma conversão nova.")
             if len(self._queue_dict) >= self.MAX_QUEUE_CAPACITY:
+                # Finished tasks only take room: drop them before refusing new work
+                self.clear_completed()
+            if len(self._queue_dict) >= self.MAX_QUEUE_CAPACITY:
                 raise BufferError("A fila de conversão atingiu a capacidade máxima. Aguarde.")
                 
             queue_item = QueueItem(
@@ -317,12 +320,23 @@ class ConversionStateManager(QObject):
                 if item.state in self._ACTIVE_STATES
             }
     
+    # States a task never leaves
+    _TERMINAL_STATES = (
+        ConversionState.COMPLETED.value,
+        ConversionState.FAILED.value,
+        ConversionState.CANCELLED.value,
+    )
+
     def clear_completed(self) -> int:
-        """Clear completed items from queue"""
+        """Remove finished items (completed, failed or cancelled) from the queue.
+
+        Called by add_to_queue when the queue is full, so finished tasks never use up
+        MAX_QUEUE_CAPACITY. Their history stays in the database.
+        """
         with self._lock:
             completed_items = [
                 task_id for task_id, item in self._queue_dict.items()
-                if item.state == ConversionState.COMPLETED.value
+                if item.state in self._TERMINAL_STATES
             ]
             
             for task_id in completed_items:
