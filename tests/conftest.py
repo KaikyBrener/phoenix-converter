@@ -48,6 +48,25 @@ def plenty_of_disk_space(monkeypatch):
     monkeypatch.setattr("shutil.disk_usage", lambda _path: Usage(600 * gb, 100 * gb, 500 * gb))
 
 
+@pytest.fixture(autouse=True)
+def isolated_database(tmp_path, monkeypatch):
+    """Point the DatabaseManager singleton at a temporary SQLite file for every test.
+
+    Widgets such as ConversionPage build their own controllers, which open DatabaseManager():
+    without this the suite created and wrote the project's real phoenix.db.
+    """
+    from app.database import database_manager as module
+
+    db_dir = tmp_path / "db"
+    db_dir.mkdir()
+    monkeypatch.setattr(module, "DATABASE_DIR", db_dir)
+    monkeypatch.setattr(module.DatabaseManager, "_instance", None)
+    yield db_dir
+    instance = module.DatabaseManager._instance
+    if instance is not None:
+        instance.close()
+
+
 @pytest.fixture
 def fresh_state_manager():
     """ConversionStateManager singleton with an empty queue for the test."""
