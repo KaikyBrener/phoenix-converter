@@ -12,10 +12,16 @@
     3. roda os testes
     4. gera dist\PHOENIX_Converter\ com o FFmpeg dentro
     5. executa dist\PHOENIX_Converter\PHOENIX_Converter.exe --selftest e mostra o relatório
+    6. gera o instalador dist\installer\PHOENIX_Converter_Setup_<versão>.exe (Inno Setup 6) e o
+       arquivo .sha256 dele. Sem o Inno Setup instalado a etapa é pulada, a menos que
+       -RequireInstaller seja passado (o build de release usa).
 #>
 param(
     [string]$SampleDav = "",
     [switch]$SkipTests,
+    [switch]$RequireInstaller,
+    # Versão exibida no instalador e no nome do arquivo, ex. 2.0.0-rc.1 (padrão: a do app)
+    [string]$ReleaseLabel = "",
     # FFmpeg fixo: mudar a versão exige o SHA-256 publicado pelo gyan.dev para o mesmo arquivo
     # (https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-<versão>-essentials_build.zip.sha256)
     [string]$FfmpegVersion = "9.1",
@@ -29,7 +35,7 @@ Set-Location $root
 
 function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
 
-Step "1/5 Ambiente Python"
+Step "1/6 Ambiente Python"
 # Prefere o launcher "py" (instalado pelo instalador do python.org); "python" pode ser só o
 # atalho da Microsoft Store, que não executa nada.
 $pythonLauncher = $null
@@ -62,7 +68,7 @@ $py = Join-Path $root ".venv\Scripts\python.exe"
 & $py -m pip install --require-hashes -r requirements-lock.txt --quiet
 if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependências" }
 
-Step "2/5 FFmpeg embutido"
+Step "2/6 FFmpeg embutido"
 $vendor = Join-Path $root "vendor\ffmpeg"
 $vendorVersion = Join-Path $vendor "VERSION"
 $haveVersion = if (Test-Path $vendorVersion) { (Get-Content $vendorVersion -Raw).Trim() } else { "" }
@@ -96,16 +102,16 @@ if (-not ((Test-Path "$vendor\ffmpeg.exe") -and (Test-Path "$vendor\ffprobe.exe"
 & "$vendor\ffmpeg.exe" -version | Select-Object -First 1
 
 if (-not $SkipTests) {
-    Step "3/5 Testes"
+    Step "3/6 Testes"
     & $py -m pytest -q
     if ($LASTEXITCODE -ne 0) { throw "Testes falharam" }
 }
 
-Step "4/5 PyInstaller"
+Step "4/6 PyInstaller"
 & $py -m PyInstaller pyinstaller.spec --noconfirm --clean
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }
 
-Step "5/5 Autoteste do executável"
+Step "5/6 Autoteste do executável"
 $exe = Join-Path $root "dist\PHOENIX_Converter\PHOENIX_Converter.exe"
 $arguments = @("--selftest")
 if ($SampleDav) { $arguments += $SampleDav }
@@ -113,5 +119,25 @@ $proc = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru
 $report = Join-Path $env:LOCALAPPDATA "PHOENIX Converter\selftest.txt"
 if (Test-Path $report) { Get-Content $report }
 if ($proc.ExitCode -ne 0) { throw "Autoteste reportou falhas (veja acima)" }
+
+Step "6/6 Instalador (Inno Setup)"
+$version = (Select-String -Path "app\__init__.py" -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+$iscc = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+$isccPath = if ($iscc) { $iscc.Source } else { Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe" }
+if (-not (Test-Path $isccPath)) {
+    $hint = "Inno Setup 6 não encontrado (instale com: winget install JRSoftware.InnoSetup)"
+    if ($RequireInstaller) { throw $hint }
+    Write-Warning "$hint. Instalador não gerado."
+} else {
+    $label = if ($ReleaseLabel) { $ReleaseLabel } else { $version }
+    if (-not $label.StartsWith($version)) { throw "ReleaseLabel '$label' não corresponde à versão do app $version" }
+    & $isccPath "/DAppVersion=$version" "/DAppVersionLabel=$label" "installer\phoenix_converter.iss"
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou" }
+    $installer = Join-Path $root "dist\installer\PHOENIX_Converter_Setup_$label.exe"
+    $installerHash = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLower()
+    Set-Content -Path "$installer.sha256" -Value "$installerHash  $(Split-Path -Leaf $installer)" -Encoding ascii
+    Write-Host "Instalador: $installer"
+    Write-Host "SHA-256:    $installerHash"
+}
 
 Write-Host "`nPronto: $exe" -ForegroundColor Green

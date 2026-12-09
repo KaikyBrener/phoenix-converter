@@ -39,6 +39,31 @@ datas = [
     ('THIRD_PARTY_NOTICES.md', '.'),
 ] + [item for item in bundled_ffmpeg if Path(item[0]).stem.lower() not in ('ffmpeg', 'ffprobe')]
 
+# Windows "Details" tab of the .exe: version and product name, read from app/__init__.py
+import re
+from PyInstaller.utils.win32.versioninfo import (
+    VSVersionInfo, FixedFileInfo, StringFileInfo, StringTable, StringStruct, VarFileInfo, VarStruct,
+)
+app_version = re.search(r'__version__ = "([^"]+)"',
+                        (Path(SPECPATH) / 'app' / '__init__.py').read_text(encoding='utf-8')).group(1)
+version_tuple = tuple(int(part) for part in (app_version.split('.') + ['0'] * 4)[:4])
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=version_tuple, prodvers=version_tuple),
+    kids=[
+        StringFileInfo([StringTable('041604B0', [
+            StringStruct('CompanyName', 'Phoenix Development Team'),
+            StringStruct('FileDescription', 'PHOENIX Converter'),
+            StringStruct('FileVersion', app_version),
+            StringStruct('InternalName', 'PHOENIX_Converter'),
+            StringStruct('LegalCopyright', 'MIT License'),
+            StringStruct('OriginalFilename', 'PHOENIX_Converter.exe'),
+            StringStruct('ProductName', 'PHOENIX Converter'),
+            StringStruct('ProductVersion', app_version),
+        ])]),
+        VarFileInfo([VarStruct('Translation', [0x0416, 1200])]),
+    ],
+)
+
 # Application icon: used when a real .ico exists (see docs/backlog.md)
 icon_file = Path(SPECPATH) / 'app' / 'assets' / 'icons' / 'app.ico'
 
@@ -78,6 +103,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    version=version_info,
     # No icon is invented: the build uses app/assets/icons/app.ico only if it exists.
     icon=str(icon_file) if icon_file.is_file() else None,
 )

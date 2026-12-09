@@ -118,3 +118,22 @@ def test_lock_pins_every_package_with_hashes_and_safe_qt():
     # Qt 6.9.3 / 6.8.5 fix CVE-2025-10728 and CVE-2025-10729 (Qt SVG)
     assert tuple(int(x) for x in pins["pyside6"].split(".")[:3]) >= (6, 9, 3)
     assert "PySide6>=6.9.3" in _text("requirements.txt")
+
+
+def test_installer_script():
+    iss = (ROOT / "installer" / "phoenix_converter.iss").read_bytes()
+    assert iss.startswith(b"\xef\xbb\xbf"), "Inno Setup reads accents correctly only in UTF-8 with BOM"
+    text = iss.decode("utf-8-sig")
+    assert re.search(r"AppId=\{\{[0-9A-F-]{36}\}", text)
+    assert "PrivilegesRequired=lowest" in text and "BrazilianPortuguese.isl" in text
+    assert 'Source: "{#SourceDir}\\*"' in text and "THIRD_PARTY_NOTICES.md" in text
+    # uninstall asks before deleting the user's data, and silent uninstalls keep it
+    uninstall = text[text.index("procedure CurUninstallStepChanged"):]
+    assert "UninstallSilent" in uninstall and "MsgBox" in uninstall
+    assert uninstall.index("MsgBox") < uninstall.index("DelTree")
+    assert "{localappdata}\\' + DataFolderName" in uninstall
+    assert "DataFolderName = 'PHOENIX Converter'" in text
+    from app.utils.paths import APP_NAME
+    assert APP_NAME == "PHOENIX Converter"
+    script = _text("scripts/build_windows.ps1")
+    assert '"/DAppVersion=$version"' in script and "$installer.sha256" in script
