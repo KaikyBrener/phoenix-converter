@@ -128,6 +128,13 @@ class PhoenixApp:
             error_msg = f"Erro ao inicializar banco de dados: {e}"
             logger.critical(error_msg)
             raise PhoenixException(error_msg, "DATABASE_ERROR")
+
+        # History rows left "queued"/"processing" by a crash or power loss
+        try:
+            from app.database.recovery import recover_interrupted_conversions
+            recover_interrupted_conversions(self._db_manager.get_connection(), logger)
+        except Exception as e:
+            logger.warning(f"Error recovering interrupted conversions: {e}")
         
         # Cleanup temporary files
         try:
