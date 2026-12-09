@@ -19,6 +19,8 @@ TEMP_DIR = DATA_DIR / "temp"
 ASSETS_DIR = APP_DIR / "assets"
 ICONS_DIR = ASSETS_DIR / "icons"
 DATABASE_DIR = DATA_DIR
+DATABASE_BACKUP_DIR = DATA_DIR / "backups"  # one consistent copy per start, before migrating
+DATABASE_BACKUPS_KEPT = 5
 
 # Create writable directories if they don't exist (never inside a packaged, read-only bundle)
 for directory in [LOGS_DIR, TEMP_DIR] + ([] if is_frozen() else [ASSETS_DIR, ICONS_DIR]):

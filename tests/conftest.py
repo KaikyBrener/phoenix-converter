@@ -60,6 +60,7 @@ def isolated_database(tmp_path, monkeypatch):
     db_dir = tmp_path / "db"
     db_dir.mkdir()
     monkeypatch.setattr(module, "DATABASE_DIR", db_dir)
+    monkeypatch.setattr(module, "DATABASE_BACKUP_DIR", db_dir / "backups")
     monkeypatch.setattr(module.DatabaseManager, "_instance", None)
     yield db_dir
     instance = module.DatabaseManager._instance

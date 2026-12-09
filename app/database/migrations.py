@@ -7,44 +7,55 @@ from app.utils.exceptions import DatabaseException
 
 
 def run_migrations(connection: sqlite3.Connection) -> None:
-    """Run all database migrations"""
+    """Apply the pending migrations, each one atomically, in order.
+
+    A migration and its row in ``migrations`` are committed together: if it fails, it is rolled
+    back and the database stays as it was (DDL is transactional in SQLite). A database that has
+    migrations this version does not know was written by a newer PHOENIX Converter: it is
+    refused instead of being used with a schema the code does not understand.
+    """
     try:
-        cursor = connection.cursor()
-        
-        # Create migrations table
-        cursor.execute("""
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS migrations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT UNIQUE NOT NULL,
                 applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        
-        # Get list of applied migrations
-        cursor.execute("SELECT name FROM migrations")
-        applied_migrations = {row[0] for row in cursor.fetchall()}
-        
-        # Define migrations
-        migrations = {
-            '001_create_conversions': create_conversions_table,
-            '002_create_settings': create_settings_table,
-            '003_create_queue': create_queue_table,
-            '004_create_presets': create_presets_table,
-            '005_create_favorites': create_favorites_table,
-        }
-        
-        # Run migrations
-        for migration_name, migration_func in migrations.items():
-            if migration_name not in applied_migrations:
-                migration_func(connection)
-                cursor.execute(
-                    "INSERT INTO migrations (name) VALUES (?)",
-                    (migration_name,)
-                )
-                connection.commit()
-    
+        connection.commit()
+        applied = {row[0] for row in connection.execute("SELECT name FROM migrations")}
     except sqlite3.Error as e:
         raise DatabaseException(f"Erro ao executar migrações: {e}")
+
+    known = {name for name, _ in MIGRATIONS}
+    unknown = sorted(applied - known)
+    if unknown:
+        raise DatabaseException(
+            "O banco de dados foi criado por uma versão mais nova do PHOENIX Converter "
+            f"(migrações desconhecidas: {', '.join(unknown)}). Atualize o aplicativo ou "
+            "restaure um backup."
+        )
+
+    for name, migration in MIGRATIONS:
+        if name in applied:
+            continue
+        try:
+            connection.execute("BEGIN")
+            migration(connection)
+            connection.execute("INSERT INTO migrations (name) VALUES (?)", (name,))
+            connection.commit()
+        except Exception as e:
+            connection.rollback()
+            raise DatabaseException(f"Erro ao aplicar a migração {name}: {e}")
+
+
+def pending_migrations(connection: sqlite3.Connection) -> list:
+    """Names of the migrations not applied to this database yet"""
+    try:
+        applied = {row[0] for row in connection.execute("SELECT name FROM migrations")}
+    except sqlite3.Error:  # no migrations table: a new database
+        applied = set()
+    return [name for name, _ in MIGRATIONS if name not in applied]
 
 
 def create_conversions_table(connection: sqlite3.Connection) -> None:
@@ -74,7 +85,6 @@ def create_conversions_table(connection: sqlite3.Connection) -> None:
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    connection.commit()
 
 
 def create_settings_table(connection: sqlite3.Connection) -> None:
@@ -100,7 +110,6 @@ def create_settings_table(connection: sqlite3.Connection) -> None:
             check_updates BOOLEAN DEFAULT 1
         )
     """)
-    connection.commit()
 
 
 def create_queue_table(connection: sqlite3.Connection) -> None:
@@ -124,7 +133,6 @@ def create_queue_table(connection: sqlite3.Connection) -> None:
             completed_at TIMESTAMP
         )
     """)
-    connection.commit()
 
 
 def create_presets_table(connection: sqlite3.Connection) -> None:
@@ -163,7 +171,6 @@ def create_presets_table(connection: sqlite3.Connection) -> None:
         VALUES ('Alta Qualidade', 'h265', 'aac', '15000k', '320k', 60, '3840x2160', 'Máxima qualidade', 0)
     """)
     
-    connection.commit()
 
 
 def create_favorites_table(connection: sqlite3.Connection) -> None:
@@ -177,4 +184,14 @@ def create_favorites_table(connection: sqlite3.Connection) -> None:
             FOREIGN KEY (conversion_id) REFERENCES conversions(id)
         )
     """)
-    connection.commit()
+
+
+# Applied in this order and never renamed or removed. To change the schema, append a new
+# function (e.g. '006_add_x' doing ALTER TABLE) and a test that upgrades an old database.
+MIGRATIONS = [
+    ('001_create_conversions', create_conversions_table),
+    ('002_create_settings', create_settings_table),
+    ('003_create_queue', create_queue_table),
+    ('004_create_presets', create_presets_table),
+    ('005_create_favorites', create_favorites_table),
+]

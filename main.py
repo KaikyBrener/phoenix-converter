@@ -234,6 +234,32 @@ class PhoenixApp:
                 self._logger.info("="*80)
 
 
+def restore_database_main(argv: list) -> int:
+    """PHOENIX_Converter.exe --restore-db <backup.db>: replace the history database with a backup.
+
+    The packaged app has no console, so the result is shown in a message box. Close the app first.
+    """
+    from app.database.backup import restore_database
+    from app.utils.constants import DATABASE_BACKUP_DIR, DATABASE_DIR, DATABASE_NAME
+
+    app = QApplication(argv)
+    index = argv.index("--restore-db")
+    if index + 1 >= len(argv):
+        QMessageBox.critical(None, "Restaurar banco de dados",
+                             "Uso: PHOENIX_Converter.exe --restore-db <arquivo de backup .db>\n\n"
+                             f"Os backups ficam em:\n{DATABASE_BACKUP_DIR}")
+        return 2
+    try:
+        safety = restore_database(argv[index + 1], DATABASE_DIR / DATABASE_NAME, DATABASE_BACKUP_DIR)
+    except Exception as e:
+        QMessageBox.critical(None, "Restaurar banco de dados", f"Nada foi alterado.\n\n{e}")
+        return 1
+    QMessageBox.information(None, "Restaurar banco de dados",
+                            "Banco de dados restaurado.\n\n"
+                            f"O banco anterior foi guardado em:\n{safety}")
+    return 0
+
+
 def main() -> int:
     """Main entry point"""
     app = PhoenixApp()
@@ -245,5 +271,7 @@ if __name__ == "__main__":
         # Diagnóstico sem abrir a interface: python main.py --selftest [arquivo.dav]
         from app.selftest import main as selftest_main
         sys.exit(selftest_main(sys.argv[1:]))
+    if "--restore-db" in sys.argv:
+        sys.exit(restore_database_main(sys.argv))
     exit_code = main()
     sys.exit(exit_code)

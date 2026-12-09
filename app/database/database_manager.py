@@ -4,14 +4,19 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
+from loguru import logger
+
 from app.utils.constants import (
     DATABASE_NAME,
     DATABASE_DIR,
+    DATABASE_BACKUP_DIR,
+    DATABASE_BACKUPS_KEPT,
     DATABASE_TIMEOUT,
     DATABASE_CHECK_SAME_THREAD,
     DATABASE_JOURNAL_MODE,
 )
 from app.utils.exceptions import DatabaseException
+from .backup import startup_backup
 from .migrations import run_migrations
 
 
@@ -47,6 +52,12 @@ class DatabaseManager:
             self._connection.execute('PRAGMA synchronous=NORMAL')
             self._connection.execute('PRAGMA cache_size=10000')
             
+            # Restore point before anything (migrations included) changes the file
+            try:
+                startup_backup(self._connection, DATABASE_BACKUP_DIR, DATABASE_BACKUPS_KEPT)
+            except Exception as e:
+                logger.warning(f"Não foi possível fazer o backup do banco de dados: {e}")
+
             # Run migrations
             run_migrations(self._connection)
             
