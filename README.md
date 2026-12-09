@@ -133,9 +133,16 @@ cancelled).
 
 ### Settings
 
-"⚙️ Configurações" edits the user settings stored in the database. Note: the *maximum simultaneous
-conversions* and *GPU* fields are saved but not applied yet (the queue always runs 2 conversions and
-tries the GPU first); see [docs/backlog.md](docs/backlog.md).
+"⚙️ Configurações" edits the user settings stored in the database. What each one does today:
+
+- *Habilitar Aceleração GPU*: applied to the conversions added to the queue after saving. When it is
+  on, the app tries a GPU encoder first and falls back to the CPU.
+- *Máximo de Conversões Simultâneas*, *Limpeza Automática de Temporários* and *Preservar Metadados*:
+  greyed out, not available yet. The queue always runs 2 conversions, temporary files older than
+  1 day are always cleaned at startup, and FFmpeg's default metadata handling is used.
+- *Tema*, *Idioma*, *Verificar Atualizações* and *Nível de Log*: saved, but not applied yet. The app
+  only has the dark theme in Portuguese, never checks for updates (it makes no network calls), and
+  the log level is fixed in `app/utils/constants.py`.
 
 ## Configuration
 
@@ -145,6 +152,7 @@ There is no external configuration file. Fixed values live in `app/utils/constan
 - Minimum free disk space on the output drive: 2 GB (`MIN_DISK_SPACE_GB`)
 - Temporary files retention: 1 day (`TEMP_FILE_RETENTION_DAYS`)
 - Logs: rotation 500 MB, retention 7 days, in `logs/phoenix.log` (see the data folder above)
+- FFmpeg with no output for 300 s (time paused does not count) is stopped (`FFMPEG_STALL_TIMEOUT`)
 
 ## Architecture
 

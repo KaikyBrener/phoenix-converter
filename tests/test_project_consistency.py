@@ -70,3 +70,23 @@ def test_pyinstaller_spec_builds_a_one_folder_app_without_upx():
     spec = _text("pyinstaller.spec")
     assert "exclude_binaries=True" in spec
     assert "upx=True" not in spec
+
+
+def test_readme_makes_no_claim_the_code_does_not_back():
+    readme = _text("README.md")
+    # audit F13: none of these is implemented (logs are rotated, not zipped; no size or legal claim)
+    for claim in ("LGPD", "40 GB", "40GB", ".zip", "ZIP"):
+        assert claim not in readme, claim
+    assert 'compression=' not in _text("app/services/logging_service.py")
+
+
+def test_readme_settings_section_matches_the_settings_screen():
+    readme = _text("README.md")
+    page = _text("app/ui/pages/settings_page.py")
+    disabled = re.search(r"for option in \(([^)]*)\):\s*self\._mark_not_applied", page).group(1)
+    assert {name.strip().replace("self.", "") for name in disabled.split(",")} == {
+        "max_concurrent", "auto_cleanup", "preserve_metadata"}
+    assert "*Máximo de Conversões Simultâneas*, *Limpeza Automática de Temporários* and " \
+           "*Preservar Metadados*:\n  greyed out" in readme
+    assert "gpu_enabled=gpu_enabled" in _text("app/ui/pages/conversion_page.py")
+    assert "*Habilitar Aceleração GPU*: applied" in readme
