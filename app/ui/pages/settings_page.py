@@ -94,11 +94,6 @@ class SettingsPage(QWidget):
         )
         conversion_layout.addWidget(self.preserve_metadata)
         
-        # Saved but not used by any conversion yet: shown greyed out instead of pretending.
-        # (Concurrency is the fixed MAX_CONCURRENT_CONVERSIONS; temp cleanup always runs at
-        # startup; FFmpeg is not told anything about metadata.)
-        for option in (self.max_concurrent, self.auto_cleanup, self.preserve_metadata):
-            self._mark_not_applied(option)
         self.gpu_enabled.setToolTip("Vale para as próximas conversões adicionadas à fila.")
 
         scroll_layout.addWidget(conversion_frame)
@@ -146,6 +141,14 @@ class SettingsPage(QWidget):
         log_layout.addWidget(self.log_level)
         
         scroll_layout.addWidget(log_frame)
+
+        # Saved but not used by the app yet: shown greyed out instead of pretending.
+        # (Concurrency is the fixed MAX_CONCURRENT_CONVERSIONS; temp cleanup always runs at
+        # startup; FFmpeg is not told anything about metadata; there is one dark theme, in
+        # Portuguese; the app makes no network calls; the log level is LOG_LEVEL.)
+        for option in (self.max_concurrent, self.auto_cleanup, self.preserve_metadata,
+                       self.theme, self.language, self.check_updates, self.log_level):
+            self._mark_not_applied(option)
         
         scroll_layout.addStretch()
         scroll.setWidget(scroll_widget)

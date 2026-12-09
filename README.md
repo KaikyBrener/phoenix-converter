@@ -137,12 +137,15 @@ cancelled).
 
 - *Habilitar Aceleração GPU*: applied to the conversions added to the queue after saving. When it is
   on, the app tries a GPU encoder first and falls back to the CPU.
-- *Máximo de Conversões Simultâneas*, *Limpeza Automática de Temporários* and *Preservar Metadados*:
-  greyed out, not available yet. The queue always runs 2 conversions, temporary files older than
-  1 day are always cleaned at startup, and FFmpeg's default metadata handling is used.
-- *Tema*, *Idioma*, *Verificar Atualizações* and *Nível de Log*: saved, but not applied yet. The app
-  only has the dark theme in Portuguese, never checks for updates (it makes no network calls), and
-  the log level is fixed in `app/utils/constants.py`.
+- All the others are greyed out, marked "ainda não disponível":
+  - *Máximo de Conversões Simultâneas*: the queue always runs 2 conversions.
+  - *Limpeza Automática de Temporários*: temporary files older than 1 day are always cleaned at
+    startup.
+  - *Preservar Metadados*: FFmpeg's default metadata handling is used.
+  - *Tema* and *Idioma*: the app has one dark theme, in Portuguese.
+  - *Verificar Atualizações*: the app never checks for updates (it makes no network calls); new
+    versions are published on the GitHub Releases page.
+  - *Nível de Log*: fixed at INFO in `app/utils/constants.py`.
 
 ## Configuration
 

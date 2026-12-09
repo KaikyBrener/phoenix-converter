@@ -85,8 +85,11 @@ def test_readme_settings_section_matches_the_settings_screen():
     page = _text("app/ui/pages/settings_page.py")
     disabled = re.search(r"for option in \(([^)]*)\):\s*self\._mark_not_applied", page).group(1)
     assert {name.strip().replace("self.", "") for name in disabled.split(",")} == {
-        "max_concurrent", "auto_cleanup", "preserve_metadata"}
-    assert "*Máximo de Conversões Simultâneas*, *Limpeza Automática de Temporários* and " \
-           "*Preservar Metadados*:\n  greyed out" in readme
+        "max_concurrent", "auto_cleanup", "preserve_metadata",
+        "theme", "language", "check_updates", "log_level"}
+    for label in ("Máximo de Conversões Simultâneas", "Limpeza Automática de Temporários",
+                  "Preservar Metadados", "Tema", "Idioma", "Verificar Atualizações", "Nível de Log"):
+        assert f"*{label}*" in readme, label
+    assert "greyed out" in readme and "saved, but not applied" not in readme
     assert "gpu_enabled=gpu_enabled" in _text("app/ui/pages/conversion_page.py")
     assert "*Habilitar Aceleração GPU*: applied" in readme

@@ -8,7 +8,8 @@ from app.ui.pages.settings_page import SettingsPage
 def test_options_without_effect_are_disabled_and_gpu_is_not(qapp):
     page = SettingsPage()
 
-    for option in (page.max_concurrent, page.auto_cleanup, page.preserve_metadata):
+    for option in (page.max_concurrent, page.auto_cleanup, page.preserve_metadata,
+                   page.theme, page.language, page.check_updates, page.log_level):
         assert not option.isEnabled(), option.label.text()
         assert "ainda não disponível" in option.label.text()
     assert page.gpu_enabled.isEnabled()
