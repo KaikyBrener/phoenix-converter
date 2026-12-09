@@ -112,6 +112,21 @@ def test_restore_refuses_an_invalid_backup_and_changes_nothing(tmp_path, content
     assert _names(db) == ["a"]
 
 
+def test_restore_works_with_spaces_and_url_characters_in_the_path(tmp_path):
+    folder = tmp_path / "Dguard Analytics 100% #1"
+    folder.mkdir()
+    db = folder / "phoenix.db"
+    connection = _wal_db(db)
+    _add_conversion(connection, "a")
+    backup = backup_database(connection, folder / "backups" / "phoenix-1.db")
+    _add_conversion(connection, "b")
+    connection.close()
+
+    restore_database(backup, db, folder / "backups")
+
+    assert _names(db) == ["a"]
+
+
 def test_restore_option_is_wired_in_main():
     from pathlib import Path
     main = (Path(__file__).parent.parent / "main.py").read_text(encoding="utf-8")

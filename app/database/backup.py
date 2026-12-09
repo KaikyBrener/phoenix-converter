@@ -69,7 +69,8 @@ def restore_database(backup_path: Path, database_path: Path, backup_dir: Path) -
     if not backup_path.is_file():
         raise ValueError(f"Backup não encontrado: {backup_path}")
     try:
-        source = sqlite3.connect(f"file:{backup_path.as_posix()}?mode=ro", uri=True)
+        # as_uri() escapes spaces, %, # and ? (e.g. C:\Users\Dguard Analytics\...)
+        source = sqlite3.connect(f"{backup_path.resolve().as_uri()}?mode=ro", uri=True)
     except sqlite3.Error as e:
         raise ValueError(f"Backup inválido: {e}")
     try:
