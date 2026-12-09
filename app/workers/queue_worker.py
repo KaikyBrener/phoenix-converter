@@ -40,13 +40,26 @@ class QueueWorker(QObject):
         self._scheduler_thread.start()
         self._logger.info("Reactive scheduler started")
         
-    def stop(self) -> None:
-        """Stop the scheduler"""
-        self._is_running = False
-        # Notify to wake up and exit
+    def stop(self, timeout_ms: int = 10000) -> bool:
+        """Stop the scheduler and wait for the running workers.
+
+        Cancel the tasks first (ConversionStateManager.shutdown): a worker only returns when its
+        FFmpeg has ended. Returns False if the workers were still running after ``timeout_ms``.
+        """
+        # Under the lock: the scheduler checks the flag under it before waiting, so this
+        # wake-up cannot be lost (it used to be, leaving the thread waiting forever)
         with self._state_manager.condition:
+            self._is_running = False
             self._state_manager.condition.notify_all()
-        self._logger.info("Reactive scheduler stopped")
+
+        if self._scheduler_thread is not None:
+            self._scheduler_thread.join(timeout_ms / 1000)
+        finished = self._thread_pool.waitForDone(timeout_ms)
+        if finished:
+            self._logger.info("Reactive scheduler stopped")
+        else:
+            self._logger.warning("Workers ainda em execução após o tempo limite do encerramento")
+        return finished
         
     def cancel_task(self, task_id: str) -> None:
         """Cancel an active task"""
@@ -67,6 +80,8 @@ class QueueWorker(QObject):
         """Background loop that waits for notifications from StateManager"""
         while self._is_running:
             with self._state_manager.condition:
+                if not self._is_running:
+                    break
                 # Wait until notified (by add_to_queue, mark_completed, etc.)
                 self._state_manager.condition.wait()
                 

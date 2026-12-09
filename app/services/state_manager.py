@@ -52,6 +52,9 @@ class ConversionStateManager(QObject):
         # Synchronization mechanisms
         self._lock = threading.RLock()
         self.condition = threading.Condition(self._lock)
+
+        # False once the app is closing: no new task may enter the queue
+        self._accepting = True
         
         self._initialized = True
     
@@ -62,6 +65,8 @@ class ConversionStateManager(QObject):
     ) -> QueueItem:
         """Add task to conversion queue with backpressure"""
         with self.condition:
+            if not self._accepting:
+                raise RuntimeError("O aplicativo está sendo encerrado: nenhuma conversão nova.")
             if len(self._queue_dict) >= self.MAX_QUEUE_CAPACITY:
                 raise BufferError("A fila de conversão atingiu a capacidade máxima. Aguarde.")
                 
@@ -278,6 +283,30 @@ class ConversionStateManager(QObject):
         ConversionState.PROCESSING.value,
         ConversionState.PAUSED.value,
     )
+
+    def has_unfinished_tasks(self) -> bool:
+        """True while a task is converting, paused or waiting in the queue"""
+        with self._lock:
+            return any(item.state in self._ACTIVE_STATES for item in self._queue_dict.values())
+
+    def shutdown(self) -> int:
+        """App closing: refuse new tasks and cancel every unfinished one.
+
+        Cancelling goes through mark_cancelled, the same path as the queue's cancel button: the
+        running worker kills its FFmpeg and deletes the partial file, and the history row is
+        updated to "cancelled" instead of staying "processing". Returns how many were cancelled.
+        """
+        with self.condition:
+            self._accepting = False
+            unfinished = [
+                task_id for task_id, item in self._queue_dict.items()
+                if item.state in self._ACTIVE_STATES
+            ]
+        for task_id in unfinished:
+            self.mark_cancelled(task_id)
+        if unfinished:
+            self._logger.info(f"Encerramento: {len(unfinished)} conversão(ões) cancelada(s)")
+        return len(unfinished)
 
     def get_active_output_paths(self) -> Set[str]:
         """path_key() of the destinations promised to tasks that have not finished yet"""

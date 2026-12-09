@@ -2,7 +2,7 @@
 
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QFrame, QPushButton, QLabel, QStackedWidget
+    QFrame, QPushButton, QLabel, QStackedWidget, QMessageBox
 )
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QIcon, QFont
@@ -22,10 +22,14 @@ from app.workers.queue_worker import QueueWorker
 from app.services.state_manager import ConversionStateManager
 from app.services.notification_service import NotificationService
 from app.ui.components.system_monitor import SystemMonitor
+from app.utils.process_utils import kill_child_ffmpeg_processes
 
 
 class MainWindow(QMainWindow):
     """Main application window"""
+
+    # How long closing waits for the cancelled workers (and their FFmpeg) to end
+    SHUTDOWN_TIMEOUT_MS = 10000
     
     def __init__(self):
         """Initialize main window"""
@@ -33,6 +37,7 @@ class MainWindow(QMainWindow):
         self._logger = LoggingService.get_logger()
         self._theme_manager = ThemeManager()
         self._queue_worker = None
+        self._shut_down = False
         
         self.setWindowTitle("PHOENIX Converter")
         self.setGeometry(100, 100, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
@@ -97,6 +102,37 @@ class MainWindow(QMainWindow):
             self._queue_worker = QueueWorker()
             self._queue_worker.start()
     
+    def closeEvent(self, event) -> None:
+        """Closing the window (X or "Sair") with work left asks first, then stops it cleanly"""
+        if not self._shut_down and self._state_manager.has_unfinished_tasks():
+            answer = QMessageBox.question(
+                self,
+                "Sair do PHOENIX Converter",
+                "Há conversões em andamento ou na fila.\n\n"
+                "Deseja cancelá-las e sair? Os arquivos incompletos serão apagados.",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if answer != QMessageBox.Yes:
+                event.ignore()
+                return
+        self.shutdown()
+        super().closeEvent(event)
+
+    def shutdown(self) -> None:
+        """Stop taking work, cancel what is left, wait for the workers, leave no FFmpeg behind"""
+        if self._shut_down:
+            return
+        self._shut_down = True
+        # Cancelling updates the history of each task to "cancelled" (never left "processing")
+        self._state_manager.shutdown()
+        if self._queue_worker is not None:
+            self._queue_worker.stop(self.SHUTDOWN_TIMEOUT_MS)
+        killed = kill_child_ffmpeg_processes()
+        if killed:
+            self._logger.warning(f"{killed} processo(s) FFmpeg encerrado(s) à força no fechamento")
+        self._logger.info("Application closed")
+
     def _create_sidebar(self) -> QFrame:
         """Create sidebar navigation"""
         sidebar = QFrame()
