@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont, QCursor
 
 from app.utils.constants import SUPPORTED_INPUT_FORMATS, SUPPORTED_OUTPUT_FORMATS
+from app.utils.file_utils import reserve_output_path
 from app.controllers.conversion_controller import ConversionController
 from app.ui.themes.theme_manager import PremiumColors
 from app.ui.components.file_selector import FileSelector
@@ -525,14 +526,13 @@ class ConversionPage(QWidget):
 
         fmt = self.combo_format.currentData()
 
+        # Destinations already promised to queued tasks (not on disk yet); grows with each file
+        # of this batch, so "a/video.dav" and "b/video.dav" never get the same output
+        taken = self._conversion_controller.get_active_output_paths()
+
         for input_path in self.selected_files:
             filename = Path(input_path).stem
-            # Resolve collision
-            out_file = Path(out_dir) / f"{filename}.{fmt}"
-            counter = 1
-            while out_file.exists():
-                out_file = Path(out_dir) / f"{filename} ({counter}).{fmt}"
-                counter += 1
+            out_file = reserve_output_path(out_dir, filename, fmt, taken)
 
             try:
                 task_id = self._conversion_controller.create_and_queue_conversion(

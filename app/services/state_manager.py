@@ -1,6 +1,6 @@
 """State Management Service - Single Source of Truth"""
 
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Set
 from datetime import datetime
 import threading
 from queue import Empty, PriorityQueue
@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, Signal
 from app.models.queue_model import QueueItem
 from app.models.conversion_model import ConversionTask
 from app.utils.constants import ConversionState
+from app.utils.file_utils import path_key
 from .logging_service import LoggingService
 
 
@@ -269,6 +270,23 @@ class ConversionStateManager(QObject):
         """Get all queue items"""
         with self._lock:
             return list(self._queue_dict.values())
+
+    # States whose output file is still to be written by FFmpeg
+    _ACTIVE_STATES = (
+        ConversionState.PENDING.value,
+        ConversionState.QUEUED.value,
+        ConversionState.PROCESSING.value,
+        ConversionState.PAUSED.value,
+    )
+
+    def get_active_output_paths(self) -> Set[str]:
+        """path_key() of the destinations promised to tasks that have not finished yet"""
+        with self._lock:
+            return {
+                path_key(item.output_path)
+                for item in self._queue_dict.values()
+                if item.state in self._ACTIVE_STATES
+            }
     
     def clear_completed(self) -> int:
         """Clear completed items from queue"""

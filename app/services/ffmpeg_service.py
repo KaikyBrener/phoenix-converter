@@ -454,6 +454,11 @@ class FFmpegService:
             raise FileValidationException(f"Arquivo de entrada não encontrado: {input_path}")
         
         output_path_obj = Path(output_path)
+        # The commands below run with -y so that a fallback can replace the partial output of
+        # the attempt before it. That is only safe for a file this call created: never start
+        # over a file that already exists (another conversion, or the user's own file).
+        if output_path_obj.exists():
+            return False, f"Arquivo de saída já existe e não será sobrescrito: {output_path}"
         output_path_obj.parent.mkdir(parents=True, exist_ok=True)
         
         try:
@@ -561,10 +566,24 @@ class FFmpegService:
             
             if success:
                 if not output_path_obj.exists() or output_path_obj.stat().st_size == 0:
-                    return False, "Arquivo de saída não foi criado"
-            
+                    success, message = False, "Arquivo de saída não foi criado"
+
+            if not success:
+                # Also lets a retry of this task start again: the file did not exist before
+                self._discard_partial_output(output_path_obj)
+
             return success, message
         
         except Exception as e:
             self._logger.error(f"Erro na conversão: {e}")
+            self._discard_partial_output(output_path_obj)
             return False, f"Erro: {str(e)}"
+
+    def _discard_partial_output(self, output_path: Path) -> None:
+        """Delete the incomplete output of a failed or cancelled conversion"""
+        try:
+            if output_path.exists():
+                output_path.unlink()
+                self._logger.info(f"Arquivo parcial removido: {output_path}")
+        except OSError as e:
+            self._logger.warning(f"Não foi possível remover o arquivo parcial {output_path}: {e}")

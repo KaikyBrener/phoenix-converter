@@ -131,6 +131,26 @@ def ensure_unique_filename(filepath: str) -> str:
         counter += 1
 
 
+def path_key(filepath: str) -> str:
+    """Comparable form of a path: absolute, and case-insensitive where the OS is (Windows)"""
+    return os.path.normcase(os.path.abspath(str(filepath)))
+
+
+def reserve_output_path(output_dir: str, stem: str, extension: str, taken: set) -> Path:
+    """Pick "<stem>.<ext>", or "<stem> (n).<ext>", free on disk AND not in ``taken``.
+
+    ``taken`` holds path_key() of destinations already promised to queued conversions (they do
+    not exist on disk yet); the chosen path is added to it, so a batch never repeats a name.
+    """
+    candidate = Path(output_dir) / f"{stem}.{extension}"
+    counter = 1
+    while candidate.exists() or path_key(candidate) in taken:
+        candidate = Path(output_dir) / f"{stem} ({counter}).{extension}"
+        counter += 1
+    taken.add(path_key(candidate))
+    return candidate
+
+
 def cleanup_temp_files(
     temp_dir: str,
     retention_days: int = 1
