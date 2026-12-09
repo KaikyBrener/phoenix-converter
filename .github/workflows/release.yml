@@ -20,9 +20,9 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -63,10 +63,27 @@ jobs:
         shell: pwsh
         env:
           PHOENIX_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-        run: >
-          ./scripts/build_windows.ps1 -RequireInstaller
-          -ReleaseLabel "${{ steps.version.outputs.label }}"
-          -CertificatePath "${{ steps.cert.outputs.path }}"
+        run: |
+          try {
+            ./scripts/build_windows.ps1 -RequireInstaller `
+              -ReleaseLabel "${{ steps.version.outputs.label }}" `
+              -CertificatePath "${{ steps.cert.outputs.path }}" *>&1 | Tee-Object -FilePath build.log
+          } catch {
+            "ERRO: $_" | Tee-Object -FilePath build.log -Append
+            throw
+          }
+
+      # The end of the build log as an error annotation: readable on the commit's checks
+      # (and through the API) without opening the Actions log
+      - name: Resumo da falha
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path build.log) {
+            $tail = (Get-Content build.log -Tail 80) -join "`n"
+            $tail = $tail.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
+            Write-Output "::error title=Falha no build::$tail"
+          }
 
       - name: Notas da versão
         shell: pwsh
