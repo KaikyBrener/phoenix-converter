@@ -23,6 +23,7 @@ from app.utils.constants import (
     FFMPEG_PROBE_EXECUTABLE,
     FFMPEG_LOG_LEVEL,
     FFMPEG_TIMEOUT,
+    FFMPEG_STALL_TIMEOUT,
     FFMPEG_BUFFER_SIZE,
 )
 from app.utils.process_utils import subprocess_kwargs
@@ -141,12 +142,17 @@ class FFmpegService:
         cancel_event: Optional[threading.Event],
         output_path: str,
         pause_event: Optional[threading.Event] = None,
+        activity: Optional[Dict] = None,
     ) -> threading.Thread:
         """Watch the FFmpeg process: suspend/resume it on pause, kill it on cancel.
 
         Pausing really suspends the process (psutil: SIGSTOP/SIGCONT on POSIX,
         NtSuspendProcess on Windows), so FFmpeg stops using CPU/GPU instead of
         just having its output ignored.
+
+        ``activity['last']`` is the monotonic time of FFmpeg's last output line (the reader
+        updates it). With no output for FFMPEG_STALL_TIMEOUT seconds, outside a pause, the
+        process is killed and ``activity['timed_out']`` is set.
         """
         def watchdog_loop():
             proc = None
@@ -198,6 +204,17 @@ class FFmpegService:
                 if pause_event is not None:
                     set_suspended(pause_event.is_set())
 
+                if activity is not None:
+                    if pause_event is not None and pause_event.is_set():
+                        activity['last'] = time.monotonic()  # a pause is not a hang
+                    elif time.monotonic() - activity['last'] > FFMPEG_STALL_TIMEOUT:
+                        self._logger.error(
+                            f"FFmpeg {process.pid} sem progresso há {FFMPEG_STALL_TIMEOUT}s; encerrando"
+                        )
+                        activity['timed_out'] = True
+                        process.kill()
+                        break
+
                 time.sleep(0.2)
                 
         thread = threading.Thread(target=watchdog_loop, daemon=True)
@@ -224,9 +241,10 @@ class FFmpegService:
             **subprocess_kwargs(text=True),
         )
         
-        # Start watchdog to handle cancellation and pause/resume
-        if cancel_event or pause_event:
-            self._create_watchdog(process, cancel_event, output_path, pause_event)
+        # Watchdog: cancellation, pause/resume and the no-progress timeout. The loop below blocks
+        # in readline(), so only another thread can stop an FFmpeg that hangs without output.
+        activity = {'last': time.monotonic(), 'timed_out': False}
+        self._create_watchdog(process, cancel_event, output_path, pause_event, activity)
         
         time_pattern = re.compile(r"time=(\d+):(\d+):(\d+\.\d+)")
         stderr_lines = []
@@ -240,6 +258,7 @@ class FFmpegService:
                     break
                     
                 if line:
+                    activity['last'] = time.monotonic()
                     stderr_lines.append(line)
                     if len(stderr_lines) > 50:
                         stderr_lines.pop(0)  # Keep memory bound
@@ -263,6 +282,11 @@ class FFmpegService:
             
             if cancel_event and cancel_event.is_set():
                 return False, "Conversão cancelada pelo usuário"
+
+            if activity['timed_out']:
+                return False, (
+                    f"Conversão expirou por timeout: FFmpeg ficou {FFMPEG_STALL_TIMEOUT}s sem progresso"
+                )
                 
             if returncode != 0:
                 error_msg = "".join(stderr_lines[-20:]).strip()

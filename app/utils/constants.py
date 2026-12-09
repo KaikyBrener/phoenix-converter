@@ -131,7 +131,10 @@ class UIColors(Enum):
 FFMPEG_EXECUTABLE = find_binary('ffmpeg')
 FFMPEG_PROBE_EXECUTABLE = find_binary('ffprobe')
 FFMPEG_LOG_LEVEL = 'info'
-FFMPEG_TIMEOUT = 3600  # 1 hour
+FFMPEG_TIMEOUT = 3600  # 1 hour: wait for FFmpeg to exit once its output has ended
+# FFmpeg prints its progress about twice a second: this long with no output at all (a pause
+# does not count) means it is stuck, e.g. on an unreachable network drive, and it is killed
+FFMPEG_STALL_TIMEOUT = 300  # seconds
 FFMPEG_BUFFER_SIZE = 8192
 
 # Database settings
