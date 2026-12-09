@@ -1,3 +1,5 @@
+import os
+
 from app.database.database_manager import DatabaseManager
 from app.utils.constants import DATABASE_DIR, DATABASE_NAME
 
@@ -19,5 +21,6 @@ def test_tests_never_open_the_real_database(qapp, isolated_database):
     ConversionPage()
 
     row = DatabaseManager().get_connection().execute("PRAGMA database_list").fetchone()
-    assert row[2] == str(isolated_database / DATABASE_NAME)
+    same = lambda path: os.path.normcase(os.path.realpath(path))  # noqa: E731 (Windows: case, 8.3)
+    assert same(row[2]) == same(isolated_database / DATABASE_NAME)
     assert real_db.exists() == existed_before

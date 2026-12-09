@@ -96,14 +96,21 @@ def test_queue_still_retries_other_failures(qapp, controller, fresh_state_manage
     assert item.state == "queued" and item.retry_count == 1
 
 
-def test_required_space_is_2_gb_or_the_input_size_plus_10_percent(tmp_path):
+def _pretend_size(monkeypatch, path, size):
+    """A 10 GB file without writing one (on NTFS, truncate() really reserves the space)"""
+    import os
+    real = os.path.getsize
+    monkeypatch.setattr("os.path.getsize", lambda p: size if str(p) == str(path) else real(p))
+
+
+def test_required_space_is_2_gb_or_the_input_size_plus_10_percent(tmp_path, monkeypatch):
     from app.services.conversion_service import required_disk_gb
 
     small = tmp_path / "small.dav"
     small.write_bytes(b"x")
     big = tmp_path / "big.dav"
-    with open(big, "wb") as f:
-        f.truncate(10 * GB)  # sparse: takes no real space
+    big.write_bytes(b"x")
+    _pretend_size(monkeypatch, big, 10 * GB)
 
     assert required_disk_gb(str(small)) == 2.0
     assert required_disk_gb(str(big)) == 11.0
@@ -116,8 +123,8 @@ def test_big_input_is_refused_when_its_copy_does_not_fit(qapp, controller, tmp_p
     Usage = namedtuple("Usage", "total used free")
     monkeypatch.setattr("shutil.disk_usage", lambda _path: Usage(100 * GB, 95 * GB, 5 * GB))
     src = tmp_path / "big.dav"
-    with open(src, "wb") as f:
-        f.truncate(10 * GB)
+    src.write_bytes(b"x")
+    _pretend_size(monkeypatch, src, 10 * GB)
 
     with pytest.raises((ConversionException, DiskSpaceException)):
         controller.create_and_queue_conversion(

@@ -1,5 +1,6 @@
 """High-level conversion service"""
 
+import os
 import uuid
 from typing import Optional, Callable, Dict
 import threading
@@ -22,7 +23,7 @@ from .gpu_service import GPUService
 def required_disk_gb(input_path: str) -> float:
     """Free space a conversion asks for: 2 GB, or the input size plus 10 % when bigger"""
     try:
-        input_gb = Path(input_path).stat().st_size / (1024 ** 3)
+        input_gb = os.path.getsize(input_path) / (1024 ** 3)
     except OSError:
         input_gb = 0.0
     return max(float(MIN_DISK_SPACE_GB), round(input_gb * 1.1, 2))
