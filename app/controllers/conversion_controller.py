@@ -167,7 +167,7 @@ class ConversionController(QObject):
                 return {
                     'task_id': item.task_id,
                     'state': item.state,
-                    'progress': 0.0,
+                    'progress': item.progress,
                     'error': item.error_message,
                 }
         return {}

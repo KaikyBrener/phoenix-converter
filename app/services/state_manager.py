@@ -129,6 +129,10 @@ class ConversionStateManager(QObject):
 
     def update_progress(self, task_id: str, progress: float) -> None:
         """Update task progress (called by workers)"""
+        with self._lock:
+            item = self._queue_dict.get(task_id)
+            if item is not None:
+                item.progress = progress
         # This is safe to emit from a worker thread, PyQt will marshal it across thread boundaries.
         self.progress_updated.emit(task_id, progress)
     
@@ -138,6 +142,7 @@ class ConversionStateManager(QObject):
             if task_id in self._queue_dict:
                 item = self._queue_dict[task_id]
                 item.state = ConversionState.COMPLETED.value
+                item.progress = 100.0
                 item.completed_at = datetime.now()
                 item.updated_at = datetime.now()
                 self._logger.info(f"Task marcada como completa: {task_id}")
