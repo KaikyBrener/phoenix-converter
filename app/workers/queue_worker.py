@@ -7,6 +7,7 @@ from app.services.state_manager import ConversionStateManager
 from app.services.logging_service import LoggingService
 from app.utils.constants import MAX_CONCURRENT_CONVERSIONS
 from app.workers.conversion_worker import ConversionWorker
+from app.services.ffmpeg_service import is_permanent_failure
 
 
 class QueueWorker(QObject):
@@ -134,7 +135,9 @@ class QueueWorker(QObject):
         if success:
             self._state_manager.mark_completed(task_id)
         else:
-            self._state_manager.mark_failed(task_id, message)
+            # Timeout, full disk, existing output...: a retry would only fail the same way
+            self._state_manager.mark_failed(task_id, message,
+                                            force_fail=is_permanent_failure(message))
             
     def _on_worker_failed(self, task_id: str, message: str):
-        self._state_manager.mark_failed(task_id, message)
+        self._state_manager.mark_failed(task_id, message, force_fail=is_permanent_failure(message))

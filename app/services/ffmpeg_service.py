@@ -30,6 +30,22 @@ from app.utils.process_utils import subprocess_kwargs
 from .logging_service import LoggingService
 
 
+# Failure messages that another attempt cannot fix: neither the fallbacks of convert() nor the
+# retries of the queue run for them (they only repeat the wait or the same error)
+OUTPUT_EXISTS_MESSAGE = "Arquivo de saída já existe e não será sobrescrito"
+STALL_TIMEOUT_MESSAGE = "Conversão expirou por timeout"
+DISK_FULL_MESSAGE = "Espaço em disco insuficiente no destino"
+INPUT_MISSING_MESSAGE = "Arquivo de entrada não encontrado"
+PERMANENT_FAILURES = (
+    OUTPUT_EXISTS_MESSAGE, STALL_TIMEOUT_MESSAGE, DISK_FULL_MESSAGE, INPUT_MISSING_MESSAGE,
+)
+
+
+def is_permanent_failure(message: str) -> bool:
+    """True when retrying the conversion cannot succeed"""
+    return any(marker in (message or "") for marker in PERMANENT_FAILURES)
+
+
 class FFmpegService:
     """Service for FFmpeg operations"""
     
@@ -285,11 +301,13 @@ class FFmpegService:
 
             if activity['timed_out']:
                 return False, (
-                    f"Conversão expirou por timeout: FFmpeg ficou {FFMPEG_STALL_TIMEOUT}s sem progresso"
+                    f"{STALL_TIMEOUT_MESSAGE}: FFmpeg ficou {FFMPEG_STALL_TIMEOUT}s sem progresso"
                 )
                 
             if returncode != 0:
                 error_msg = "".join(stderr_lines[-20:]).strip()
+                if "No space left on device" in error_msg:
+                    return False, f"{DISK_FULL_MESSAGE}: {output_path}"
                 # Classify error for retry engine
                 if "Error while decoding" in error_msg or "Invalid data found" in error_msg:
                     error_msg = "CORRUPTION_DETECTED|" + error_msg
@@ -475,14 +493,14 @@ class FFmpegService:
     ) -> Tuple[bool, str]:
         """Convert media file"""
         if not Path(input_path).exists():
-            raise FileValidationException(f"Arquivo de entrada não encontrado: {input_path}")
+            raise FileValidationException(f"{INPUT_MISSING_MESSAGE}: {input_path}")
         
         output_path_obj = Path(output_path)
         # The commands below run with -y so that a fallback can replace the partial output of
         # the attempt before it. That is only safe for a file this call created: never start
         # over a file that already exists (another conversion, or the user's own file).
         if output_path_obj.exists():
-            return False, f"Arquivo de saída já existe e não será sobrescrito: {output_path}"
+            return False, f"{OUTPUT_EXISTS_MESSAGE}: {output_path}"
         output_path_obj.parent.mkdir(parents=True, exist_ok=True)
         
         try:
@@ -533,7 +551,7 @@ class FFmpegService:
             ):
                 success, message = False, "Remux produziu duração inválida"
 
-            if is_stream_copy and not success and not cancelled:
+            if is_stream_copy and not success and not cancelled and not is_permanent_failure(message):
                 self._logger.warning(f"Stream copy falhou ({message}); recodificando")
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), vcodec_param, codec_audio,
@@ -551,7 +569,8 @@ class FFmpegService:
 
             # A hardware encoder can fail at run time (driver, session limit): retry on the CPU
             if (not success and gpu_acceleration and not is_stream_copy
-                    and not (cancel_event and cancel_event.is_set())):
+                    and not (cancel_event and cancel_event.is_set())
+                    and not is_permanent_failure(message)):
                 self._logger.warning(f"Encoder de GPU falhou ({message}); recodificando na CPU")
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), codec_video, codec_audio,
@@ -568,7 +587,9 @@ class FFmpegService:
                 )
 
             # Fallback for .dav if needed and not cancelled
-            if not success and input_path.lower().endswith('.dav') and not (cancel_event and cancel_event.is_set()):
+            if (not success and input_path.lower().endswith('.dav')
+                    and not (cancel_event and cancel_event.is_set())
+                    and not is_permanent_failure(message)):
                 self._logger.warning("Falha na conversão DAV, tentando fallback re-encode seguro")
                 fallback_cmd = [
                     FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y',

@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 
 from app.models.conversion_model import ConversionTask
-from app.utils.constants import ConversionState
+from app.utils.constants import ConversionState, MIN_DISK_SPACE_GB
 from app.utils.validators import (
     validate_input_file,
     validate_output_path,
@@ -17,6 +17,15 @@ from app.utils.exceptions import ConversionException
 from .logging_service import LoggingService
 from .ffmpeg_service import FFmpegService
 from .gpu_service import GPUService
+
+
+def required_disk_gb(input_path: str) -> float:
+    """Free space a conversion asks for: 2 GB, or the input size plus 10 % when bigger"""
+    try:
+        input_gb = Path(input_path).stat().st_size / (1024 ** 3)
+    except OSError:
+        input_gb = 0.0
+    return max(float(MIN_DISK_SPACE_GB), round(input_gb * 1.1, 2))
 
 
 class ConversionService:
@@ -69,8 +78,11 @@ class ConversionService:
         # Validate output format
         validate_output_format(output_format)
         
-        # Check disk space
-        is_valid, error = validate_disk_space(str(Path(output_path).parent))
+        # Check disk space: the 2 GB floor, or more for a big input. A remux writes about as much
+        # as it reads; a re-encode that grows the file is caught by FFmpeg ("disco cheio")
+        is_valid, error = validate_disk_space(
+            str(Path(output_path).parent), required_disk_gb(input_path)
+        )
         if not is_valid:
             raise ConversionException(error)
         
