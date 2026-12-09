@@ -93,3 +93,28 @@ def test_readme_settings_section_matches_the_settings_screen():
     assert "greyed out" in readme and "saved, but not applied" not in readme
     assert "gpu_enabled=gpu_enabled" in _text("app/ui/pages/conversion_page.py")
     assert "*Habilitar Aceleração GPU*: applied" in readme
+
+
+# ---- reproducible, verified build -----------------------------------------------------
+
+def test_build_installs_the_hashed_lock_and_verifies_ffmpeg():
+    script = _text("scripts/build_windows.ps1")
+    assert "pip install --require-hashes -r requirements-lock.txt" in script
+    assert "--upgrade pip" not in script
+    sha = re.search(r'\$FfmpegSha256 = "([0-9a-f]+)"', script).group(1)
+    assert len(sha) == 64
+    assert "Get-FileHash -Algorithm SHA256" in script and "throw" in script
+    version = re.search(r'\$FfmpegVersion = "([\d.]+)"', script).group(1)
+    notices = _text("THIRD_PARTY_NOTICES.md")
+    assert f"FFmpeg {version}" in notices and sha in notices and "GPL v3" in notices
+    assert "'THIRD_PARTY_NOTICES.md'" in _text("pyinstaller.spec")
+
+
+def test_lock_pins_every_package_with_hashes_and_safe_qt():
+    lock = _text("requirements-lock.txt")
+    pins = dict(re.findall(r"^([a-z0-9_.-]+)==([^\s\\]+)", lock, re.M))
+    assert {"pyside6", "psutil", "loguru", "pyinstaller", "pytest"} <= set(pins)
+    assert lock.count("--hash=sha256:") >= len(pins)
+    # Qt 6.9.3 / 6.8.5 fix CVE-2025-10728 and CVE-2025-10729 (Qt SVG)
+    assert tuple(int(x) for x in pins["pyside6"].split(".")[:3]) >= (6, 9, 3)
+    assert "PySide6>=6.9.3" in _text("requirements.txt")

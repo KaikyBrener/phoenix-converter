@@ -34,6 +34,9 @@ binaries = [item for item in bundled_ffmpeg if Path(item[0]).stem.lower() in ('f
 datas = [
     ('app/ui/themes', 'app/ui/themes'),
     ('app/assets', 'app/assets'),
+    # Licenses that must travel with the binaries (FFmpeg is GPL, Qt is LGPL)
+    ('LICENSE', '.'),
+    ('THIRD_PARTY_NOTICES.md', '.'),
 ] + [item for item in bundled_ffmpeg if Path(item[0]).stem.lower() not in ('ffmpeg', 'ffprobe')]
 
 # Application icon: used when a real .ico exists (see docs/backlog.md)

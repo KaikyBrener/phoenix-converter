@@ -6,8 +6,9 @@
       powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1 -SampleDav C:\caminho\arquivo.dav
 
   O que faz:
-    1. cria .venv e instala requirements-dev.txt (precisa de Python 3.12+; veja README.md)
-    2. baixa o FFmpeg (build "essentials", gyan.dev) para vendor\ffmpeg, se ainda não estiver lá
+    1. cria .venv e instala requirements-lock.txt (versões e hashes fixos; Python 3.12+)
+    2. baixa o FFmpeg da versão fixada em -FfmpegVersion (build "essentials", gyan.dev) para vendor\ffmpeg, confere o
+       SHA-256 e para se ele não bater
     3. roda os testes
     4. gera dist\PHOENIX_Converter\ com o FFmpeg dentro
     5. executa dist\PHOENIX_Converter\PHOENIX_Converter.exe --selftest e mostra o relatório
@@ -15,8 +16,12 @@
 param(
     [string]$SampleDav = "",
     [switch]$SkipTests,
-    [string]$FfmpegUrl = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+    # FFmpeg fixo: mudar a versão exige o SHA-256 publicado pelo gyan.dev para o mesmo arquivo
+    # (https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-<versão>-essentials_build.zip.sha256)
+    [string]$FfmpegVersion = "9.1",
+    [string]$FfmpegSha256 = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
 )
+$FfmpegUrl = "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FfmpegVersion-essentials_build.zip"
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -53,18 +58,28 @@ $pyArgs = @($pythonLauncher | Select-Object -Skip 1)
 
 if (-not (Test-Path ".venv\Scripts\python.exe")) { & $pyExe @pyArgs -m venv .venv }
 $py = Join-Path $root ".venv\Scripts\python.exe"
-& $py -m pip install --upgrade pip --quiet
-& $py -m pip install -r requirements-dev.txt --quiet
+# Exatamente as versões do lock, conferidas pelo hash (o pip do venv não é atualizado)
+& $py -m pip install --require-hashes -r requirements-lock.txt --quiet
 if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar dependências" }
 
 Step "2/5 FFmpeg embutido"
 $vendor = Join-Path $root "vendor\ffmpeg"
-if (-not ((Test-Path "$vendor\ffmpeg.exe") -and (Test-Path "$vendor\ffprobe.exe"))) {
+$vendorVersion = Join-Path $vendor "VERSION"
+$haveVersion = if (Test-Path $vendorVersion) { (Get-Content $vendorVersion -Raw).Trim() } else { "" }
+if (-not ((Test-Path "$vendor\ffmpeg.exe") -and (Test-Path "$vendor\ffprobe.exe") -and
+          ($haveVersion -eq $FfmpegVersion))) {
+    if (Test-Path $vendor) { Remove-Item -Recurse -Force $vendor }
     New-Item -ItemType Directory -Force -Path $vendor | Out-Null
     $zip = Join-Path $env:TEMP "phoenix_ffmpeg.zip"
     $extract = Join-Path $env:TEMP "phoenix_ffmpeg"
     Write-Host "Baixando $FfmpegUrl"
     Invoke-WebRequest -Uri $FfmpegUrl -OutFile $zip
+    $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+    if ($hash -ne $FfmpegSha256.ToLower()) {
+        Remove-Item -Force $zip
+        throw "SHA-256 do FFmpeg não confere (esperado $FfmpegSha256, obtido $hash). Build interrompido."
+    }
+    Write-Host "SHA-256 do FFmpeg conferido"
     if (Test-Path $extract) { Remove-Item -Recurse -Force $extract }
     Expand-Archive -Path $zip -DestinationPath $extract -Force
     $bin = Get-ChildItem -Path $extract -Recurse -Filter ffmpeg.exe | Select-Object -First 1
@@ -75,6 +90,8 @@ if (-not ((Test-Path "$vendor\ffmpeg.exe") -and (Test-Path "$vendor\ffprobe.exe"
         $file = Join-Path $licenseDir $name
         if (Test-Path $file) { Copy-Item $file (Join-Path $vendor $name) }
     }
+    if (-not (Test-Path (Join-Path $vendor "LICENSE"))) { throw "Licença do FFmpeg não encontrada no pacote" }
+    Set-Content -Path $vendorVersion -Value $FfmpegVersion -Encoding ascii
 }
 & "$vendor\ffmpeg.exe" -version | Select-Object -First 1
 
