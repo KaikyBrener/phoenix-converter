@@ -14,6 +14,7 @@ from PySide6.QtGui import QFont, QCursor
 from app.utils.constants import SUPPORTED_INPUT_FORMATS, SUPPORTED_OUTPUT_FORMATS
 from app.utils.file_utils import reserve_output_path
 from app.controllers.conversion_controller import ConversionController
+from app.controllers.settings_controller import SettingsController
 from app.ui.themes.theme_manager import PremiumColors
 from app.ui.components.file_selector import FileSelector
 from app.ui.components.preset_card import PresetCard
@@ -529,6 +530,7 @@ class ConversionPage(QWidget):
         # Destinations already promised to queued tasks (not on disk yet); grows with each file
         # of this batch, so "a/video.dav" and "b/video.dav" never get the same output
         taken = self._conversion_controller.get_active_output_paths()
+        gpu_enabled = self._gpu_enabled_setting()
 
         for input_path in self.selected_files:
             filename = Path(input_path).stem
@@ -542,7 +544,7 @@ class ConversionPage(QWidget):
                     preset=self.active_preset,
                     fps=30,
                     resolution="original",
-                    gpu_enabled=True,
+                    gpu_enabled=gpu_enabled,
                 )
 
                 self._add_to_visual_queue(
@@ -556,6 +558,13 @@ class ConversionPage(QWidget):
 
         # Clear selection after enqueueing
         self._clear_files()
+
+    def _gpu_enabled_setting(self) -> bool:
+        """Configurações → "Habilitar Aceleração GPU" (on if it cannot be read, as before)"""
+        try:
+            return bool(SettingsController().get_settings().gpu_enabled)
+        except Exception:
+            return True
 
     def _add_to_visual_queue(self, task_id: str, filename: str, info_text: str):
         """Add a queue item widget"""
