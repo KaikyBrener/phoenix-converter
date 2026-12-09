@@ -110,6 +110,18 @@ def test_build_installs_the_hashed_lock_and_verifies_ffmpeg():
     assert "'THIRD_PARTY_NOTICES.md'" in _text("pyinstaller.spec")
 
 
+def test_build_survives_a_download_outage_and_prefers_the_lock_python():
+    # A release failed because www.gyan.dev answered 503 for a few minutes, and the runner's
+    # "py -3" picked Python 3.15 although the lock was compiled for 3.12.
+    script = _text("scripts/build_windows.ps1")
+    assert "www.gyan.dev/ffmpeg/builds/packages/" in script
+    assert "github.com/GyanD/codexffmpeg/releases/download/" in script
+    assert "Get-Download $FfmpegUrls $zip" in script and "Start-Sleep" in script
+    candidates = re.search(r"\$candidates = (.+)", script).group(1)
+    assert candidates.startswith('@(@("py", "-3.12")')
+    assert "--python-version 3.12" in _text("docs/build.md")
+
+
 def test_lock_pins_every_package_with_hashes_and_safe_qt():
     lock = _text("requirements-lock.txt")
     pins = dict(re.findall(r"^([a-z0-9_.-]+)==([^\s\\]+)", lock, re.M))

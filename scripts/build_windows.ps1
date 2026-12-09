@@ -30,13 +30,40 @@ param(
     [string]$FfmpegVersion = "9.1",
     [string]$FfmpegSha256 = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
 )
-$FfmpegUrl = "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FfmpegVersion-essentials_build.zip"
+# Mesmo arquivo em dois lugares: o site do gyan.dev e o espelho dele no GitHub. O SHA-256 é
+# conferido de qualquer forma, então o espelho não muda o que entra no build.
+$FfmpegUrls = @(
+    "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FfmpegVersion-essentials_build.zip",
+    "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/ffmpeg-$FfmpegVersion-essentials_build.zip"
+)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
+
+function Get-Download($urls, $outFile) {
+    # Sites de download às vezes respondem 503 por alguns minutos: tenta de novo com espera
+    # crescente e passa para o próximo endereço antes de desistir.
+    $ProgressPreference = "SilentlyContinue"
+    $errors = @()
+    foreach ($url in $urls) {
+        foreach ($wait in 0, 10, 30, 60) {
+            if ($wait) { Write-Host "Nova tentativa em $wait s..."; Start-Sleep -Seconds $wait }
+            try {
+                Write-Host "Baixando $url"
+                Invoke-WebRequest -Uri $url -OutFile $outFile -UseBasicParsing
+                return
+            } catch {
+                $reason = $_.Exception.Message
+                Write-Warning "Falha ao baixar ${url}: $reason"
+                $errors += "${url}: $reason"
+            }
+        }
+    }
+    throw "Não foi possível baixar o FFmpeg:`n$($errors -join "`n")"
+}
 
 function Sign-File($file) {
     if (-not $CertificatePath) { return }
@@ -51,17 +78,26 @@ function Sign-File($file) {
 Step "1/6 Ambiente Python"
 # Prefere o launcher "py" (instalado pelo instalador do python.org); "python" pode ser só o
 # atalho da Microsoft Store, que não executa nada.
+# O lock (requirements-lock.txt) foi gerado para o Python 3.12: ele tem prioridade; outra versão
+# 3.12+ só é usada, com aviso, se não houver 3.12.
 $pythonLauncher = $null
-foreach ($candidate in @(@("py", "-3"), @("python"), @("python3"))) {
-    $cmd = Get-Command $candidate[0] -ErrorAction SilentlyContinue
-    if (-not $cmd) { continue }
-    $extra = @($candidate | Select-Object -Skip 1)
-    $version = & $candidate[0] @extra -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
-    if ($LASTEXITCODE -eq 0 -and $version -match '^3\.(\d+)$' -and [int]$Matches[1] -ge 12) {
-        $pythonLauncher = $candidate
-        Write-Host "Python $version encontrado ($($candidate -join ' '))"
-        break
+$candidates = @(@("py", "-3.12"), @("python"), @("python3"), @("py", "-3"))
+foreach ($exactOnly in $true, $false) {
+    foreach ($candidate in $candidates) {
+        $cmd = Get-Command $candidate[0] -ErrorAction SilentlyContinue
+        if (-not $cmd) { continue }
+        $extra = @($candidate | Select-Object -Skip 1)
+        $version = & $candidate[0] @extra -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+        if ($LASTEXITCODE -ne 0 -or $version -notmatch '^3\.(\d+)$') { continue }
+        $minor = [int]$Matches[1]
+        if (($exactOnly -and $minor -eq 12) -or (-not $exactOnly -and $minor -ge 12)) {
+            $pythonLauncher = $candidate
+            Write-Host "Python $version encontrado ($($candidate -join ' '))"
+            if ($minor -ne 12) { Write-Warning "O lock foi gerado para o Python 3.12; usando $version" }
+            break
+        }
     }
+    if ($pythonLauncher) { break }
 }
 if (-not $pythonLauncher) {
     throw @"
@@ -91,8 +127,7 @@ if (-not ((Test-Path "$vendor\ffmpeg.exe") -and (Test-Path "$vendor\ffprobe.exe"
     New-Item -ItemType Directory -Force -Path $vendor | Out-Null
     $zip = Join-Path $env:TEMP "phoenix_ffmpeg.zip"
     $extract = Join-Path $env:TEMP "phoenix_ffmpeg"
-    Write-Host "Baixando $FfmpegUrl"
-    Invoke-WebRequest -Uri $FfmpegUrl -OutFile $zip
+    Get-Download $FfmpegUrls $zip
     $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
     if ($hash -ne $FfmpegSha256.ToLower()) {
         Remove-Item -Force $zip
