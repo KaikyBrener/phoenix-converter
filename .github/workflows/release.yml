@@ -1,0 +1,130 @@
+# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N) builds the installer on Windows and publishes it as a
+# GitHub Release. A tag with a suffix (-rc.1, -beta...) is published as a pre-release.
+# The tag must match app/__init__.py (__version__ = "X.Y.Z").
+#
+# Code signing is optional: add the repository secrets WINDOWS_CERT_PFX_BASE64 (the .pfx file in
+# base64) and WINDOWS_CERT_PASSWORD. Without them the installer is published unsigned.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Versão da tag
+        id: version
+        shell: pwsh
+        run: |
+          $label = "${{ github.ref_name }}".TrimStart("v")
+          $app = (Select-String -Path "app\__init__.py" -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($label -ne $app -and -not $label.StartsWith("$app-")) {
+            throw "A tag ${{ github.ref_name }} não corresponde a __version__ = $app"
+          }
+          "label=$label" >> $env:GITHUB_OUTPUT
+          "prerelease=$([bool]($label -match '-'))".ToLower() >> $env:GITHUB_OUTPUT
+
+      - name: Certificado de assinatura (se configurado)
+        id: cert
+        shell: pwsh
+        env:
+          CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+        run: |
+          if ($env:CERT_PFX_BASE64) {
+            $path = Join-Path $env:RUNNER_TEMP "phoenix_cert.pfx"
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:CERT_PFX_BASE64))
+            "path=$path" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Warning "Sem certificado: o instalador será publicado sem assinatura"
+          }
+
+      - name: Build, testes, autoteste e instalador
+        shell: pwsh
+        env:
+          PHOENIX_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          try {
+            ./scripts/build_windows.ps1 -RequireInstaller `
+              -ReleaseLabel "${{ steps.version.outputs.label }}" `
+              -CertificatePath "${{ steps.cert.outputs.path }}" *>&1 | Tee-Object -FilePath build.log
+          } catch {
+            "ERRO: $_" | Tee-Object -FilePath build.log -Append
+            throw
+          }
+
+      # The end of the build log as an error annotation: readable on the commit's checks
+      # (and through the API) without opening the Actions log
+      - name: Resumo da falha
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path build.log) {
+            $tail = (Get-Content build.log -Tail 80) -join "`n"
+            $tail = $tail.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
+            Write-Output "::error title=Falha no build::$tail"
+          }
+
+      - name: Notas da versão
+        shell: pwsh
+        run: |
+          $label = "${{ steps.version.outputs.label }}"
+          $changelog = Get-Content CHANGELOG.md -Raw -Encoding utf8
+          $section = [regex]::Match($changelog, '(?s)## \[[^\]]+\].*?(?=\r?\n## \[|\z)').Value
+          $sha = (Get-Content "dist\installer\PHOENIX_Converter_Setup_$label.exe.sha256" -Raw).Trim().Split(" ")[0]
+          $signed = if ("${{ steps.cert.outputs.path }}") { "Assinado digitalmente." } else {
+            "**Instalador sem assinatura digital**: o Windows SmartScreen pode alertar. Clique em " +
+            "`"Mais informações`" e depois em `"Executar assim mesmo`"." }
+          @"
+          ## Instalação
+
+          Baixe ``PHOENIX_Converter_Setup_$label.exe`` e execute. Não precisa de Python nem de FFmpeg.
+
+          $signed
+
+          SHA-256: ``$sha``
+
+          $section
+          "@ | Set-Content -Path release_notes.md -Encoding utf8
+
+      - name: Publicar a release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $label = "${{ steps.version.outputs.label }}"
+          $ghArgs = @("release", "create", "${{ github.ref_name }}",
+                    "dist\installer\PHOENIX_Converter_Setup_$label.exe",
+                    "dist\installer\PHOENIX_Converter_Setup_$label.exe.sha256",
+                    "--title", "PHOENIX Converter $label", "--notes-file", "release_notes.md",
+                    "--verify-tag")
+          if ("${{ steps.version.outputs.prerelease }}" -eq "true") { $ghArgs += "--prerelease" }
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao publicar a release" }
+
+      - name: Remover o certificado
+        if: always()
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP "phoenix_cert.pfx"
+          if (Test-Path $path) { Remove-Item -Force $path }

@@ -81,7 +81,8 @@ def test_g711_audio_is_transcoded_but_video_is_copied(tmp_path, service):
     assert _codecs(out) == {"video": "h264", "audio": "aac"}
 
 
-def test_hevc_dav_is_copied_even_though_target_codec_is_h264(tmp_path, service):
+def test_hevc_dav_becomes_h264_so_windows_can_play_it(tmp_path, service):
+    """Copying HEVC into the MP4 produced a file Windows refuses without a paid codec."""
     src = tmp_path / "cam.dav"
     _gen(src, "-c:v", "libx265", "-x265-params", "log-level=none", "-c:a", "aac", "-f", "matroska")
     out = tmp_path / "out.mp4"
@@ -89,8 +90,70 @@ def test_hevc_dav_is_copied_even_though_target_codec_is_h264(tmp_path, service):
     ok, msg = service.convert(str(src), str(out), codec_video="h264", codec_audio="aac")
 
     assert ok, msg
+    assert not _is_copy(service.commands[0])
+    assert _codecs(out)["video"] == "h264"
+
+
+def test_hevc_dav_is_copied_when_hevc_is_what_was_asked_for(tmp_path, service):
+    src = tmp_path / "cam.dav"
+    _gen(src, "-c:v", "libx265", "-x265-params", "log-level=none", "-c:a", "aac", "-f", "matroska")
+    out = tmp_path / "out.mp4"
+
+    ok, msg = service.convert(str(src), str(out), codec_video="hevc", codec_audio="aac")
+
+    assert ok, msg
     assert _is_copy(service.commands[0])
     assert _codecs(out)["video"] == "hevc"
+
+
+@pytest.mark.parametrize("requested", ["libx264", "H264", "avc"])
+def test_codec_aliases_still_allow_the_fast_path(tmp_path, service, requested):
+    src = tmp_path / "cam.dav"
+    _gen(src, "-c:v", "libx264", "-c:a", "aac", "-f", "matroska")
+    out = tmp_path / f"out_{requested}.mp4"
+
+    ok, msg = service.convert(str(src), str(out), codec_video=requested, codec_audio="aac")
+
+    assert ok, msg
+    assert _is_copy(service.commands[0])
+
+
+def test_frame_rate_of_cctv_footage_is_not_inflated(tmp_path, service):
+    """The UI always asks for 30 fps; a 10 fps recording must not gain duplicated frames."""
+    src = tmp_path / "cam.dav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=10",
+         "-t", "4", "-c:v", "libx265", "-x265-params", "log-level=none", "-f", "hevc", str(src)],
+        check=True,
+    )
+    out = tmp_path / "out.mp4"
+
+    ok, msg = service.convert(str(src), str(out), codec_video="h264", fps=30)
+
+    assert ok, msg
+    assert "-r" not in service.commands[0]
+    frames = int(_field_count(out))
+    assert frames == 40, f"expected the original 40 frames, got {frames}"
+
+
+def test_lowering_the_frame_rate_is_still_possible(tmp_path, service):
+    src = tmp_path / "cam.dav"
+    _gen(src, "-c:v", "libx264", "-c:a", "aac", "-f", "matroska")  # 25 fps
+    out = tmp_path / "out.mp4"
+
+    ok, msg = service.convert(str(src), str(out), codec_video="h264", resolution="160x90", fps=5)
+
+    assert ok, msg
+    cmd = service.commands[0]
+    assert cmd[cmd.index("-r") + 1] == "5"
+
+
+def _field_count(path):
+    return subprocess.run(
+        ["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+         "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
 
 
 def test_codec_that_mp4_cannot_remux_is_reencoded(tmp_path, service):

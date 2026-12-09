@@ -9,12 +9,23 @@
 phoenix-converter/
 ├── main.py                       # Ponto de entrada (QApplication, splash, init de serviços)
 ├── phoenix.db                     # Banco SQLite (gerado em runtime)
-├── requirements.txt
-├── pyinstaller.spec
+├── requirements.txt               # dependências de execução
+├── requirements-dev.txt           # testes, PyInstaller, qualidade de código
+├── requirements-build.in          # entrada do lock (execução + pytest + PyInstaller)
+├── requirements-lock.txt          # versões exatas + hashes (Windows, Python 3.12) usados no build
+├── pyinstaller.spec               # inclui version resource lido de app/__init__.py
 ├── scripts/
-│   └── build_windows.ps1          # venv + FFmpeg + testes + PyInstaller + autoteste
-├── vendor/ffmpeg/                 # (ignorado pelo git) ffmpeg/ffprobe embutidos no build
+│   ├── build_windows.ps1          # venv + lock + FFmpeg (versão/hash) + testes + PyInstaller + autoteste + instalador
+│   └── build_windows.bat          # atalho (duplo clique) para o .ps1
+├── installer/
+│   └── phoenix_converter.iss      # Inno Setup 6 (UTF-8 com BOM, CRLF)
+├── .github/workflows/
+│   ├── ci.yml                     # build Windows a cada push/PR
+│   └── release.yml                # tag v* → build + GitHub Release
+├── vendor/ffmpeg/                 # (ignorado pelo git) ffmpeg/ffprobe/LICENSE/VERSION embutidos no build
 ├── LICENSE                        # MIT (existe; PROJECT_STRUCTURE.md também cita, ok)
+├── THIRD_PARTY_NOTICES.md         # licenças de FFmpeg (GPL v3), Qt (LGPL v3) e demais
+├── .gitattributes                 # *.iss com CRLF
 ├── .gitignore
 ├── CLAUDE.md                      # Este índice (novo)
 ├── README.md, BUILD.md, INSTALLATION.md, QUICK_START.md, PROJECT_STRUCTURE.md, CHANGELOG.md
@@ -70,7 +81,9 @@ phoenix-converter/
 │   │
 │   ├── database/
 │   │   ├── database_manager.py
-│   │   └── migrations.py
+│   │   ├── migrations.py          # runner versionado e atômico (lista MIGRATIONS)
+│   │   ├── backup.py              # backup na inicialização, rotação, restauração (--restore-db)
+│   │   └── recovery.py            # marca conversões interrompidas por queda como failed
 │   │
 │   └── ui/
 │       ├── main_window.py
@@ -104,11 +117,21 @@ phoenix-converter/
     ├── test_production_support.py   # caminhos, FFmpeg embutido, GPU, fallback, selftest
     ├── test_dav_fast_path.py
     ├── test_real_dav.py
-    └── test_project_consistency.py  # versão única, disco mínimo, deps vs imports
+    ├── test_output_collision.py     # reserva de destino no lote e na fila
+    ├── test_shutdown.py             # fechar a janela com tarefas ativas
+    ├── test_ffmpeg_timeout.py       # watchdog de FFmpeg travado
+    ├── test_queue_capacity.py       # limpeza de finalizados com a fila cheia
+    ├── test_settings_effect.py      # opção de GPU e opções desabilitadas
+    ├── test_conversion_status.py    # progresso em get_conversion_status
+    ├── test_recovery.py             # recuperação de conversões interrompidas
+    ├── test_database_backup_migrations.py  # migrações, backup, rotação, restauração
+    ├── test_permanent_failures.py   # falhas sem retry, disco cheio, saída parcial
+    └── test_project_consistency.py  # versão, disco, deps, README, lock, instalador, workflows
 ```
 
 ## Diretórios que existem mas não têm arquivos versionados
 
+- `backups/` — backups do banco, criados em runtime (`DATABASE_BACKUP_DIR`).
 - `logs/` — criado em runtime por `LoggingService`/`constants.py` (`LOGS_DIR.mkdir(...)`).
 - `temp/` — criado em runtime (`TEMP_DIR`).
 - `app/assets/icons/` — existe mas vazio; `pyinstaller.spec` referencia

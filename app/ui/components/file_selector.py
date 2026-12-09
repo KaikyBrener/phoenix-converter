@@ -106,24 +106,21 @@ class FileSelector(QWidget):
             file_path = QFileDialog.getExistingDirectory(
                 self,
                 "Selecionar Pasta",
-                "",
-                options=QFileDialog.DontUseNativeDialog
+                ""
             )
         elif self._save_mode:
             file_path, _ = QFileDialog.getSaveFileName(
                 self,
                 "Salvar arquivo",
                 "",
-                self._file_filter,
-                options=QFileDialog.DontUseNativeDialog
+                self._file_filter
             )
         else:
             file_path, _ = QFileDialog.getOpenFileName(
                 self,
                 "Selecionar arquivo",
                 "",
-                self._file_filter,
-                options=QFileDialog.DontUseNativeDialog
+                self._file_filter
             )
 
         if file_path:

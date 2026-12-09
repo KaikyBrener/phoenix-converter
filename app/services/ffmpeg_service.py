@@ -23,10 +23,27 @@ from app.utils.constants import (
     FFMPEG_PROBE_EXECUTABLE,
     FFMPEG_LOG_LEVEL,
     FFMPEG_TIMEOUT,
+    FFMPEG_STALL_TIMEOUT,
     FFMPEG_BUFFER_SIZE,
 )
 from app.utils.process_utils import subprocess_kwargs
 from .logging_service import LoggingService
+
+
+# Failure messages that another attempt cannot fix: neither the fallbacks of convert() nor the
+# retries of the queue run for them (they only repeat the wait or the same error)
+OUTPUT_EXISTS_MESSAGE = "Arquivo de saída já existe e não será sobrescrito"
+STALL_TIMEOUT_MESSAGE = "Conversão expirou por timeout"
+DISK_FULL_MESSAGE = "Espaço em disco insuficiente no destino"
+INPUT_MISSING_MESSAGE = "Arquivo de entrada não encontrado"
+PERMANENT_FAILURES = (
+    OUTPUT_EXISTS_MESSAGE, STALL_TIMEOUT_MESSAGE, DISK_FULL_MESSAGE, INPUT_MISSING_MESSAGE,
+)
+
+
+def is_permanent_failure(message: str) -> bool:
+    """True when retrying the conversion cannot succeed"""
+    return any(marker in (message or "") for marker in PERMANENT_FAILURES)
 
 
 class FFmpegService:
@@ -141,12 +158,17 @@ class FFmpegService:
         cancel_event: Optional[threading.Event],
         output_path: str,
         pause_event: Optional[threading.Event] = None,
+        activity: Optional[Dict] = None,
     ) -> threading.Thread:
         """Watch the FFmpeg process: suspend/resume it on pause, kill it on cancel.
 
         Pausing really suspends the process (psutil: SIGSTOP/SIGCONT on POSIX,
         NtSuspendProcess on Windows), so FFmpeg stops using CPU/GPU instead of
         just having its output ignored.
+
+        ``activity['last']`` is the monotonic time of FFmpeg's last output line (the reader
+        updates it). With no output for FFMPEG_STALL_TIMEOUT seconds, outside a pause, the
+        process is killed and ``activity['timed_out']`` is set.
         """
         def watchdog_loop():
             proc = None
@@ -198,6 +220,17 @@ class FFmpegService:
                 if pause_event is not None:
                     set_suspended(pause_event.is_set())
 
+                if activity is not None:
+                    if pause_event is not None and pause_event.is_set():
+                        activity['last'] = time.monotonic()  # a pause is not a hang
+                    elif time.monotonic() - activity['last'] > FFMPEG_STALL_TIMEOUT:
+                        self._logger.error(
+                            f"FFmpeg {process.pid} sem progresso há {FFMPEG_STALL_TIMEOUT}s; encerrando"
+                        )
+                        activity['timed_out'] = True
+                        process.kill()
+                        break
+
                 time.sleep(0.2)
                 
         thread = threading.Thread(target=watchdog_loop, daemon=True)
@@ -224,9 +257,10 @@ class FFmpegService:
             **subprocess_kwargs(text=True),
         )
         
-        # Start watchdog to handle cancellation and pause/resume
-        if cancel_event or pause_event:
-            self._create_watchdog(process, cancel_event, output_path, pause_event)
+        # Watchdog: cancellation, pause/resume and the no-progress timeout. The loop below blocks
+        # in readline(), so only another thread can stop an FFmpeg that hangs without output.
+        activity = {'last': time.monotonic(), 'timed_out': False}
+        self._create_watchdog(process, cancel_event, output_path, pause_event, activity)
         
         time_pattern = re.compile(r"time=(\d+):(\d+):(\d+\.\d+)")
         stderr_lines = []
@@ -240,6 +274,7 @@ class FFmpegService:
                     break
                     
                 if line:
+                    activity['last'] = time.monotonic()
                     stderr_lines.append(line)
                     if len(stderr_lines) > 50:
                         stderr_lines.pop(0)  # Keep memory bound
@@ -263,9 +298,16 @@ class FFmpegService:
             
             if cancel_event and cancel_event.is_set():
                 return False, "Conversão cancelada pelo usuário"
+
+            if activity['timed_out']:
+                return False, (
+                    f"{STALL_TIMEOUT_MESSAGE}: FFmpeg ficou {FFMPEG_STALL_TIMEOUT}s sem progresso"
+                )
                 
             if returncode != 0:
                 error_msg = "".join(stderr_lines[-20:]).strip()
+                if "No space left on device" in error_msg:
+                    return False, f"{DISK_FULL_MESSAGE}: {output_path}"
                 # Classify error for retry engine
                 if "Error while decoding" in error_msg or "Invalid data found" in error_msg:
                     error_msg = "CORRUPTION_DETECTED|" + error_msg
@@ -303,8 +345,40 @@ class FFmpegService:
         except (KeyError, TypeError, ValueError):
             return None
 
+    # Codec aliases that mean the same encoder family
+    _CODEC_ALIASES = {
+        'h264': 'h264', 'avc': 'h264', 'libx264': 'h264', 'x264': 'h264',
+        'hevc': 'hevc', 'h265': 'hevc', 'libx265': 'hevc', 'x265': 'hevc',
+    }
+
+    @classmethod
+    def _normalize_codec(cls, codec: str) -> str:
+        return cls._CODEC_ALIASES.get(str(codec).strip().lower(), str(codec).strip().lower())
+
     @staticmethod
+    def _stream_fps(video_stream: Optional[Dict]) -> Optional[float]:
+        """Frame rate of the source, or None when the file does not say.
+
+        DVR streams often carry two different values (e.g. r_frame_rate 20, avg 10); the
+        highest plausible one is used, so the app never *lowers* the rate by accident.
+        """
+        if not video_stream:
+            return None
+        rates = []
+        for key in ('r_frame_rate', 'avg_frame_rate'):
+            value = video_stream.get(key)
+            try:
+                num, _, den = str(value).partition('/')
+                rate = float(num) / float(den or 1)
+            except (TypeError, ValueError, ZeroDivisionError):
+                continue
+            if 0 < rate <= 1000:
+                rates.append(rate)
+        return max(rates) if rates else None
+
+    @classmethod
     def _can_stream_copy(
+        cls,
         input_path: str,
         output_path: str,
         video_stream: Optional[Dict],
@@ -313,17 +387,14 @@ class FFmpegService:
     ) -> bool:
         """True when the video can go into the MP4 as-is (remux, no re-encode).
 
-        DVR exports (.dav) are the main target: they are already H.264/H.265,
-        so remuxing is orders of magnitude faster than re-encoding, whatever
-        the target codec requested.
+        Only when the source is already in the codec that was asked for. A `.dav` in H.265
+        used to be copied even when H.264 was requested: it produced an MP4 that Windows
+        refuses to play without a paid HEVC codec, so it is re-encoded instead.
         """
         if not video_stream or resolution or not output_path.lower().endswith('.mp4'):
             return False
-        source = video_stream.get('codec_name', '')
-        if input_path.lower().endswith('.dav'):
-            return source in ('h264', 'hevc')
-        return (codec_video == 'h264' and source == 'h264') or \
-               (codec_video == 'hevc' and source == 'hevc')
+        source = cls._normalize_codec(video_stream.get('codec_name', ''))
+        return source in ('h264', 'hevc') and source == cls._normalize_codec(codec_video)
 
     def _build_copy_command(
         self,
@@ -359,6 +430,7 @@ class FFmpegService:
         fps: int,
         resolution: Optional[str],
         gpu_acceleration: Optional[Dict],
+        source_fps: Optional[float] = None,
     ) -> list:
         """Full re-encode command (the original, slower path)"""
         cmd = [FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y']
@@ -367,7 +439,11 @@ class FFmpegService:
         cmd.extend(['-i', input_path])
         cmd.extend(['-c:v', vcodec_param])
         cmd.extend(['-b:v', bitrate_video])
-        cmd.extend(['-r', str(fps)])
+
+        # Only ever lower the frame rate. The UI always asks for 30 fps, and forcing that on
+        # CCTV footage recorded at 10 fps duplicates frames: same video, 3x the frames to encode.
+        if fps and (source_fps is None or fps < source_fps):
+            cmd.extend(['-r', str(fps)])
 
         if resolution and resolution != 'original':
             cmd.extend(['-s', resolution])
@@ -417,9 +493,14 @@ class FFmpegService:
     ) -> Tuple[bool, str]:
         """Convert media file"""
         if not Path(input_path).exists():
-            raise FileValidationException(f"Arquivo de entrada não encontrado: {input_path}")
+            raise FileValidationException(f"{INPUT_MISSING_MESSAGE}: {input_path}")
         
         output_path_obj = Path(output_path)
+        # The commands below run with -y so that a fallback can replace the partial output of
+        # the attempt before it. That is only safe for a file this call created: never start
+        # over a file that already exists (another conversion, or the user's own file).
+        if output_path_obj.exists():
+            return False, f"{OUTPUT_EXISTS_MESSAGE}: {output_path}"
         output_path_obj.parent.mkdir(parents=True, exist_ok=True)
         
         try:
@@ -449,6 +530,7 @@ class FFmpegService:
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), vcodec_param, codec_audio,
                     bitrate_video, bitrate_audio, fps, resolution, gpu_acceleration,
+                    self._stream_fps(video_stream),
                 )
 
             success, message = self._run_ffmpeg_with_progress(
@@ -469,11 +551,12 @@ class FFmpegService:
             ):
                 success, message = False, "Remux produziu duração inválida"
 
-            if is_stream_copy and not success and not cancelled:
+            if is_stream_copy and not success and not cancelled and not is_permanent_failure(message):
                 self._logger.warning(f"Stream copy falhou ({message}); recodificando")
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), vcodec_param, codec_audio,
                     bitrate_video, bitrate_audio, fps, resolution, gpu_acceleration,
+                    self._stream_fps(video_stream),
                 )
                 success, message = self._run_ffmpeg_with_progress(
                     cmd,
@@ -486,11 +569,13 @@ class FFmpegService:
 
             # A hardware encoder can fail at run time (driver, session limit): retry on the CPU
             if (not success and gpu_acceleration and not is_stream_copy
-                    and not (cancel_event and cancel_event.is_set())):
+                    and not (cancel_event and cancel_event.is_set())
+                    and not is_permanent_failure(message)):
                 self._logger.warning(f"Encoder de GPU falhou ({message}); recodificando na CPU")
                 cmd = self._build_encode_command(
                     input_path, str(output_path_obj), codec_video, codec_audio,
                     bitrate_video, bitrate_audio, fps, resolution, None,
+                    self._stream_fps(video_stream),
                 )
                 success, message = self._run_ffmpeg_with_progress(
                     cmd,
@@ -502,7 +587,9 @@ class FFmpegService:
                 )
 
             # Fallback for .dav if needed and not cancelled
-            if not success and input_path.lower().endswith('.dav') and not (cancel_event and cancel_event.is_set()):
+            if (not success and input_path.lower().endswith('.dav')
+                    and not (cancel_event and cancel_event.is_set())
+                    and not is_permanent_failure(message)):
                 self._logger.warning("Falha na conversão DAV, tentando fallback re-encode seguro")
                 fallback_cmd = [
                     FFMPEG_EXECUTABLE, '-loglevel', FFMPEG_LOG_LEVEL, '-y',
@@ -510,7 +597,6 @@ class FFmpegService:
                     '-map', '0:v:0', '-map', '0:a?',
                     '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28',
                     '-c:a', 'aac', '-b:a', '128k',
-                    '-r', str(fps),
                     '-max_muxing_queue_size', '1024',
                     str(output_path_obj),
                 ]
@@ -525,10 +611,24 @@ class FFmpegService:
             
             if success:
                 if not output_path_obj.exists() or output_path_obj.stat().st_size == 0:
-                    return False, "Arquivo de saída não foi criado"
-            
+                    success, message = False, "Arquivo de saída não foi criado"
+
+            if not success:
+                # Also lets a retry of this task start again: the file did not exist before
+                self._discard_partial_output(output_path_obj)
+
             return success, message
         
         except Exception as e:
             self._logger.error(f"Erro na conversão: {e}")
+            self._discard_partial_output(output_path_obj)
             return False, f"Erro: {str(e)}"
+
+    def _discard_partial_output(self, output_path: Path) -> None:
+        """Delete the incomplete output of a failed or cancelled conversion"""
+        try:
+            if output_path.exists():
+                output_path.unlink()
+                self._logger.info(f"Arquivo parcial removido: {output_path}")
+        except OSError as e:
+            self._logger.warning(f"Não foi possível remover o arquivo parcial {output_path}: {e}")

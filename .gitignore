@@ -45,6 +45,7 @@ logs/
 
 # Temporary files
 temp/
+backups/
 tmp/
 *.tmp
 

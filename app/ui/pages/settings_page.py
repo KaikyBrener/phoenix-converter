@@ -94,6 +94,8 @@ class SettingsPage(QWidget):
         )
         conversion_layout.addWidget(self.preserve_metadata)
         
+        self.gpu_enabled.setToolTip("Vale para as próximas conversões adicionadas à fila.")
+
         scroll_layout.addWidget(conversion_frame)
         
         # UI settings frame
@@ -139,6 +141,14 @@ class SettingsPage(QWidget):
         log_layout.addWidget(self.log_level)
         
         scroll_layout.addWidget(log_frame)
+
+        # Saved but not used by the app yet: shown greyed out instead of pretending.
+        # (Concurrency is the fixed MAX_CONCURRENT_CONVERSIONS; temp cleanup always runs at
+        # startup; FFmpeg is not told anything about metadata; there is one dark theme, in
+        # Portuguese; the app makes no network calls; the log level is LOG_LEVEL.)
+        for option in (self.max_concurrent, self.auto_cleanup, self.preserve_metadata,
+                       self.theme, self.language, self.check_updates, self.log_level):
+            self._mark_not_applied(option)
         
         scroll_layout.addStretch()
         scroll.setWidget(scroll_widget)
@@ -160,6 +170,12 @@ class SettingsPage(QWidget):
         
         self.setLayout(layout)
     
+    @staticmethod
+    def _mark_not_applied(option: CustomInput) -> None:
+        option.setEnabled(False)
+        option.label.setText(f"{option.label.text()} (ainda não disponível)")
+        option.setToolTip("Esta opção ainda não é aplicada às conversões.")
+
     def _create_settings_frame(self, title: str) -> QFrame:
         """Create a settings section frame"""
         frame = QFrame()

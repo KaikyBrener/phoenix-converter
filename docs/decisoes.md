@@ -21,14 +21,31 @@ os documentos antigos **não foram apagados**.
    novo (até `max_retries`).
 4. **Smart Stream Copy (remux).** `FFmpegService.convert()` evita reencode do vídeo quando o
    codec de origem já é compatível e não há mudança de resolução. Para `.dav` (DVR), copia
-   `h264` **e** `hevc` para MP4 independentemente do codec de destino pedido (`hvc1` tag no
-   HEVC); áudio é copiado se compatível com MP4, senão só o áudio é recodificado para AAC
-   (G.711 de DVR). Se o remux falhar ou gerar duração divergente do original (>10%), cai
+   o vídeo **somente quando o codec de origem é o pedido** (`hvc1` tag quando a saída é HEVC);
+   áudio é copiado se compatível com MP4, senão só o áudio é recodificado para AAC (G.711 de DVR).
+   Um `.dav` em H.265 chegou a ser copiado mesmo com H.264 pedido: gerava um MP4 que o Windows
+   recusa sem o codec HEVC pago (R$ 3,45 na Store). Playback venceu velocidade — esses arquivos
+   agora são recodificados. Se o remux falhar ou gerar duração divergente do original (>10%), cai
    automaticamente para re-encode. Para outros containers vale a regra antiga (mesmo codec
    de origem e destino). Antes, `.dav` sem timestamps abortava a cópia e sempre recodificava
    (51,6 s contra 0,25 s num arquivo de teste de 2 min, 4 núcleos, sem GPU).
    Num DAV real Dahua (`dhav`, H.264, `start_time` = timestamp Unix, não `N/A`) o código antigo
    já fazia cópia; remux de 9 min leva ~0,4 s contra ~100 s de re-encode.
+5. **Fila não persistida, mas sem linhas órfãs** (auditoria de produção, 2026-12-09). Em vez de
+   reativar `QueueRepository`, a inicialização marca como `failed` ("interrompida") o que ficou
+   ativo no histórico após uma queda e apaga a saída parcial. O usuário reenfileira; nenhuma
+   conversão é retomada sozinha.
+6. **Falhas permanentes não são repetidas.** Timeout de FFmpeg sem saída, disco cheio, destino já
+   existente e entrada ausente usam `force_fail` (`is_permanent_failure`); os demais erros seguem
+   com o retry de até 3 tentativas.
+7. **Opções de Configurações sem efeito ficam desabilitadas** ("ainda não disponível") em vez de
+   implementadas agora; só a GPU é aplicada. Evita prometer comportamento que o código não tem.
+8. **Banco: backup antes das migrações e migrações atômicas.** Até 5 backups pela API do SQLite
+   em `backups/`; cada migração roda numa transação e um banco de versão mais nova é recusado.
+   Restauração por `--restore-db`, sem UI dedicada.
+9. **Build reprodutível sem nova ferramenta de projeto**: `requirements-lock.txt` (gerado com
+   `uv pip compile`, instalado com `pip --require-hashes`) e FFmpeg por versão + SHA-256, em vez de
+   Poetry/pyproject. Instalador Inno Setup por usuário (sem admin), para não exigir elevação.
 
 > Casos em que não há evidência de intenção deliberada (ex.: dois sistemas de presets não
 > conectados, classes de fila nunca instanciadas) não entram aqui como "decisão" — estão

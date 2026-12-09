@@ -12,6 +12,7 @@ from app.services.state_manager import ConversionStateManager
 from app.repositories.conversion_repository import ConversionRepository
 from app.database.database_manager import DatabaseManager
 from app.utils.exceptions import ConversionException
+from app.utils.file_utils import path_key
 from app.services.logging_service import LoggingService
 
 
@@ -57,7 +58,14 @@ class ConversionController(QObject):
                 output_format=output_format,
                 **kwargs
             )
-            
+
+            # The file of a queued task does not exist yet, so the disk check of the
+            # validator cannot see it: two tasks must never write the same destination
+            if path_key(task.output_path) in self._state_manager.get_active_output_paths():
+                raise ConversionException(
+                    f"Outra conversão na fila já vai gravar em: {task.output_path}"
+                )
+
             # Save to history first, so the lifecycle signals emitted as soon as the
             # task is queued always find the row to update
             history = ConversionHistory(
@@ -159,7 +167,7 @@ class ConversionController(QObject):
                 return {
                     'task_id': item.task_id,
                     'state': item.state,
-                    'progress': 0.0,
+                    'progress': item.progress,
                     'error': item.error_message,
                 }
         return {}
@@ -181,6 +189,10 @@ class ConversionController(QObject):
     def resume_conversion(self, task_id: str) -> bool:
         """Resume a paused conversion. False if it is not paused"""
         return self._state_manager.resume_task(task_id)
+
+    def get_active_output_paths(self) -> set:
+        """path_key() of destinations reserved by unfinished tasks (see reserve_output_path)"""
+        return self._state_manager.get_active_output_paths()
 
     def get_queue_status(self) -> dict:
         """Get queue status"""

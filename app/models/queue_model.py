@@ -25,6 +25,8 @@ class QueueItem:
         default=ConversionState.QUEUED.value
     )
 
+    progress: float = field(compare=False, default=0.0)  # 0-100, from the FFmpeg output
+
     retry_count: int = field(compare=False, default=0)
     max_retries: int = field(compare=False, default=3)
     error_message: Optional[str] = field(compare=False, default=None)

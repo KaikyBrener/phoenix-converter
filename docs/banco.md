@@ -1,13 +1,39 @@
 # Banco de Dados
 
-SQLite, arquivo `phoenix.db` na raiz do projeto (`DATABASE_DIR = PROJECT_DIR` em
-`app/utils/constants.py`). Conexão singleton (`DatabaseManager`), modo `WAL`,
-`synchronous=NORMAL`, `cache_size=10000` (`app/database/database_manager.py`).
+SQLite, arquivo `phoenix.db` na pasta de dados (`DATABASE_DIR = DATA_DIR` em
+`app/utils/constants.py`: a pasta do projeto ao rodar do código-fonte,
+`%LOCALAPPDATA%\PHOENIX Converter\` no app empacotado). Conexão singleton (`DatabaseManager`),
+modo `WAL`, `synchronous=NORMAL`, `cache_size=10000` (`app/database/database_manager.py`).
+
+## Inicialização, backup e restauração
+
+Ordem em `DatabaseManager._initialize_connection()` e `main.py`:
+
+1. **Backup** (`app/database/backup.py::startup_backup`): se o banco já tem dados, uma cópia
+   consistente vai para `backups/phoenix-<data>.db` com a API de backup do SQLite (correta mesmo
+   com o `-wal` aberto, ao contrário de copiar o arquivo). Mantém os 5 mais recentes
+   (`DATABASE_BACKUPS_KEPT`). Falha de backup só gera aviso no log.
+2. **Migrações** (`run_migrations`): cada migração roda numa transação junto com o registro em
+   `migrations`; se falhar, é desfeita e o app não abre. Um banco com migrações que esta versão
+   não conhece (criado por uma versão mais nova) é recusado.
+3. **Recuperação** (`app/database/recovery.py`, chamada por `main.py`): linhas `queued`/
+   `processing`/`paused` deixadas por uma queda viram `failed` com
+   `error_message = "Interrompida: ..."`, e o arquivo de saída das que estavam em andamento é
+   apagado (seguro porque a conversão nunca começa sobre arquivo existente).
+
+Restauração: `PHOENIX_Converter.exe --restore-db <backup.db>` (com o app fechado) valida o
+arquivo (`integrity_check` e tabela `migrations`), guarda o banco atual em
+`backups/antes-de-restaurar-<data>.db` e copia o backup pela API do SQLite.
+
+**Evolução do schema**: o schema não mudou desde a 1.0.0. Para mudar, acrescente ao fim de
+`MIGRATIONS` (em `migrations.py`) uma função nova (ex.: `006_...` com `ALTER TABLE`), nunca
+renomeie nem remova as existentes, e escreva um teste que abre um banco antigo (veja
+`tests/test_database_backup_migrations.py`).
 
 Existem **duas rotinas de criação de schema independentes** que podem divergir:
 
-1. `app/database/migrations.py::run_migrations()` — roda uma vez, via tabela `migrations`,
-   chamada por `DatabaseManager._initialize_connection()`.
+1. `app/database/migrations.py::run_migrations()` — aplica a lista `MIGRATIONS` pendente, via
+   tabela `migrations`, chamada por `DatabaseManager._initialize_connection()`.
 2. Cada Repository também chama `CREATE TABLE IF NOT EXISTS` no seu próprio `__init__`
    (`ConversionRepository._create_table`, `QueueRepository._create_table`,
    `SettingsRepository._create_tables`). Isso é redundante com as migrations, mas não é

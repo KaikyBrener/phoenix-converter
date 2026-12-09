@@ -1,6 +1,6 @@
 """State Management Service - Single Source of Truth"""
 
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Set
 from datetime import datetime
 import threading
 from queue import Empty, PriorityQueue
@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, Signal
 from app.models.queue_model import QueueItem
 from app.models.conversion_model import ConversionTask
 from app.utils.constants import ConversionState
+from app.utils.file_utils import path_key
 from .logging_service import LoggingService
 
 
@@ -51,6 +52,9 @@ class ConversionStateManager(QObject):
         # Synchronization mechanisms
         self._lock = threading.RLock()
         self.condition = threading.Condition(self._lock)
+
+        # False once the app is closing: no new task may enter the queue
+        self._accepting = True
         
         self._initialized = True
     
@@ -61,6 +65,11 @@ class ConversionStateManager(QObject):
     ) -> QueueItem:
         """Add task to conversion queue with backpressure"""
         with self.condition:
+            if not self._accepting:
+                raise RuntimeError("O aplicativo está sendo encerrado: nenhuma conversão nova.")
+            if len(self._queue_dict) >= self.MAX_QUEUE_CAPACITY:
+                # Finished tasks only take room: drop them before refusing new work
+                self.clear_completed()
             if len(self._queue_dict) >= self.MAX_QUEUE_CAPACITY:
                 raise BufferError("A fila de conversão atingiu a capacidade máxima. Aguarde.")
                 
@@ -120,6 +129,10 @@ class ConversionStateManager(QObject):
 
     def update_progress(self, task_id: str, progress: float) -> None:
         """Update task progress (called by workers)"""
+        with self._lock:
+            item = self._queue_dict.get(task_id)
+            if item is not None:
+                item.progress = progress
         # This is safe to emit from a worker thread, PyQt will marshal it across thread boundaries.
         self.progress_updated.emit(task_id, progress)
     
@@ -129,6 +142,7 @@ class ConversionStateManager(QObject):
             if task_id in self._queue_dict:
                 item = self._queue_dict[task_id]
                 item.state = ConversionState.COMPLETED.value
+                item.progress = 100.0
                 item.completed_at = datetime.now()
                 item.updated_at = datetime.now()
                 self._logger.info(f"Task marcada como completa: {task_id}")
@@ -269,13 +283,65 @@ class ConversionStateManager(QObject):
         """Get all queue items"""
         with self._lock:
             return list(self._queue_dict.values())
+
+    # States whose output file is still to be written by FFmpeg
+    _ACTIVE_STATES = (
+        ConversionState.PENDING.value,
+        ConversionState.QUEUED.value,
+        ConversionState.PROCESSING.value,
+        ConversionState.PAUSED.value,
+    )
+
+    def has_unfinished_tasks(self) -> bool:
+        """True while a task is converting, paused or waiting in the queue"""
+        with self._lock:
+            return any(item.state in self._ACTIVE_STATES for item in self._queue_dict.values())
+
+    def shutdown(self) -> int:
+        """App closing: refuse new tasks and cancel every unfinished one.
+
+        Cancelling goes through mark_cancelled, the same path as the queue's cancel button: the
+        running worker kills its FFmpeg and deletes the partial file, and the history row is
+        updated to "cancelled" instead of staying "processing". Returns how many were cancelled.
+        """
+        with self.condition:
+            self._accepting = False
+            unfinished = [
+                task_id for task_id, item in self._queue_dict.items()
+                if item.state in self._ACTIVE_STATES
+            ]
+        for task_id in unfinished:
+            self.mark_cancelled(task_id)
+        if unfinished:
+            self._logger.info(f"Encerramento: {len(unfinished)} conversão(ões) cancelada(s)")
+        return len(unfinished)
+
+    def get_active_output_paths(self) -> Set[str]:
+        """path_key() of the destinations promised to tasks that have not finished yet"""
+        with self._lock:
+            return {
+                path_key(item.output_path)
+                for item in self._queue_dict.values()
+                if item.state in self._ACTIVE_STATES
+            }
     
+    # States a task never leaves
+    _TERMINAL_STATES = (
+        ConversionState.COMPLETED.value,
+        ConversionState.FAILED.value,
+        ConversionState.CANCELLED.value,
+    )
+
     def clear_completed(self) -> int:
-        """Clear completed items from queue"""
+        """Remove finished items (completed, failed or cancelled) from the queue.
+
+        Called by add_to_queue when the queue is full, so finished tasks never use up
+        MAX_QUEUE_CAPACITY. Their history stays in the database.
+        """
         with self._lock:
             completed_items = [
                 task_id for task_id, item in self._queue_dict.items()
-                if item.state == ConversionState.COMPLETED.value
+                if item.state in self._TERMINAL_STATES
             ]
             
             for task_id in completed_items:

@@ -1,0 +1,63 @@
+# Every push and pull request: the full Windows build, as a release would do it.
+# Tests (with the pinned FFmpeg), PyInstaller, the --selftest of the built .exe and the installer.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Build, testes, autoteste e instalador
+        shell: pwsh
+        run: |
+          try {
+            ./scripts/build_windows.ps1 -RequireInstaller *>&1 | Tee-Object -FilePath build.log
+          } catch {
+            "ERRO: $_" | Tee-Object -FilePath build.log -Append
+            throw
+          }
+
+      # The end of the build log as an error annotation: readable on the commit's checks
+      # (and through the API) without opening the Actions log
+      - name: Resumo da falha
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path build.log) {
+            $tail = (Get-Content build.log -Tail 80) -join "`n"
+            $tail = $tail.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
+            Write-Output "::error title=Falha no build::$tail"
+          }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PHOENIX_Converter_Setup
+          path: dist/installer/*
+          retention-days: 14
