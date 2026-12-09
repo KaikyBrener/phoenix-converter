@@ -137,3 +137,14 @@ def test_installer_script():
     assert APP_NAME == "PHOENIX Converter"
     script = _text("scripts/build_windows.ps1")
     assert '"/DAppVersion=$version"' in script and "$installer.sha256" in script
+
+
+def test_ci_and_release_workflows_build_on_windows():
+    ci = _text(".github/workflows/ci.yml")
+    release = _text(".github/workflows/release.yml")
+    for workflow in (ci, release):
+        assert "runs-on: windows-latest" in workflow
+        assert "./scripts/build_windows.ps1 -RequireInstaller" in workflow
+    assert 'tags: ["v*"]' in release and "--prerelease" in release
+    assert "__version__" in release  # the tag must match the app version
+    assert "secrets.WINDOWS_CERT_PFX_BASE64" in release

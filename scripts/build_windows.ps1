@@ -22,6 +22,9 @@ param(
     [switch]$RequireInstaller,
     # Versão exibida no instalador e no nome do arquivo, ex. 2.0.0-rc.1 (padrão: a do app)
     [string]$ReleaseLabel = "",
+    # Assinatura Authenticode (opcional): certificado .pfx; a senha vem de $env:PHOENIX_CERT_PASSWORD.
+    # Sem certificado, nada é assinado e o Windows SmartScreen alerta quem instalar.
+    [string]$CertificatePath = "",
     # FFmpeg fixo: mudar a versão exige o SHA-256 publicado pelo gyan.dev para o mesmo arquivo
     # (https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-<versão>-essentials_build.zip.sha256)
     [string]$FfmpegVersion = "9.1",
@@ -34,6 +37,16 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
+
+function Sign-File($file) {
+    if (-not $CertificatePath) { return }
+    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName | Select-Object -Last 1
+    if (-not $signtool) { throw "signtool.exe não encontrado (Windows SDK)" }
+    & $signtool.FullName sign /f $CertificatePath /p $env:PHOENIX_CERT_PASSWORD /fd SHA256 `
+        /tr "http://timestamp.digicert.com" /td SHA256 /d "PHOENIX Converter" $file
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao assinar $file" }
+}
 
 Step "1/6 Ambiente Python"
 # Prefere o launcher "py" (instalado pelo instalador do python.org); "python" pode ser só o
@@ -100,6 +113,8 @@ if (-not ((Test-Path "$vendor\ffmpeg.exe") -and (Test-Path "$vendor\ffprobe.exe"
     Set-Content -Path $vendorVersion -Value $FfmpegVersion -Encoding ascii
 }
 & "$vendor\ffmpeg.exe" -version | Select-Object -First 1
+# Os testes que chamam "ffmpeg" usam o mesmo binário que vai no instalador
+$env:PATH = "$vendor;$env:PATH"
 
 if (-not $SkipTests) {
     Step "3/6 Testes"
@@ -110,6 +125,7 @@ if (-not $SkipTests) {
 Step "4/6 PyInstaller"
 & $py -m PyInstaller pyinstaller.spec --noconfirm --clean
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }
+Sign-File (Join-Path $root "dist\PHOENIX_Converter\PHOENIX_Converter.exe")
 
 Step "5/6 Autoteste do executável"
 $exe = Join-Path $root "dist\PHOENIX_Converter\PHOENIX_Converter.exe"
@@ -134,6 +150,7 @@ if (-not (Test-Path $isccPath)) {
     & $isccPath "/DAppVersion=$version" "/DAppVersionLabel=$label" "installer\phoenix_converter.iss"
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou" }
     $installer = Join-Path $root "dist\installer\PHOENIX_Converter_Setup_$label.exe"
+    Sign-File $installer
     $installerHash = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLower()
     Set-Content -Path "$installer.sha256" -Value "$installerHash  $(Split-Path -Leaf $installer)" -Encoding ascii
     Write-Host "Instalador: $installer"

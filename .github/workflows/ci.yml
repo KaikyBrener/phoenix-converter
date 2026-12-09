@@ -1,0 +1,45 @@
+# Every push and pull request: the full Windows build, as a release would do it.
+# Tests (with the pinned FFmpeg), PyInstaller, the --selftest of the built .exe and the installer.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Build, testes, autoteste e instalador
+        shell: pwsh
+        run: ./scripts/build_windows.ps1 -RequireInstaller
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PHOENIX_Converter_Setup
+          path: dist/installer/*
+          retention-days: 14
