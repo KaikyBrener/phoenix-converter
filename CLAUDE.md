@@ -32,13 +32,19 @@ concorrente, histórico em SQLite e aceleração de GPU opcional.
    existem no código mas **não são usados** por nenhuma tela (ver `docs/decisoes.md`).
 3. A versão do produto é `2.0.0`, definida **só** em `app/__init__.py` (`__version__`); sidebar,
    log de inicialização, `main.py` e `CHANGELOG.md` devem concordar (há teste para isso). Não existe
-   `config.json`: configuração fixa fica em `app/utils/constants.py` (disco mínimo 2 GB,
-   2 conversões simultâneas, retenção de temporários 1 dia).
+   `config.json`: configuração fixa fica em `app/utils/constants.py` (disco livre exigido:
+   2 GB ou o tamanho da entrada + 10 %, o que for maior; 2 conversões simultâneas; retenção de
+   temporários 1 dia; timeout de FFmpeg sem saída 300 s; 5 backups do banco).
 4. Histórico de conversões (tabela `conversions`) é inserido ao enfileirar e atualizado por
    `ConversionController` a cada sinal do `ConversionStateManager` (`processing`, `completed`,
-   `failed`, `cancelled`). Estados `paused`/`queued` de retry não são gravados no banco.
+   `failed`, `cancelled`). Estados `paused`/`queued` de retry não são gravados no banco. Na
+   inicialização, `app/database/recovery.py` marca como `failed` as linhas que ficaram ativas por
+   uma queda; antes das migrações, `app/database/backup.py` faz o backup do banco.
 5. Antes de documentar algo como "existente", confirme no código (grep/leitura), não em
    `README.md`/`PROJECT_STRUCTURE.md` antigos — eles descrevem uma arquitetura mais completa
    (base_controller, preset_repository, docs/, favorite_model etc.) que nunca foi implementada.
 6. Detalhes, exemplos de código e justificativas ficam nos arquivos de `docs/`. Este arquivo é
    só o índice.
+7. O schema evolui só por migrações novas no fim de `MIGRATIONS` (`app/database/migrations.py`),
+   sem `commit` dentro delas. Build de produção usa `requirements-lock.txt` e FFmpeg fixado por
+   versão e hash (`scripts/build_windows.ps1`); ver `docs/build.md`.

@@ -2,7 +2,38 @@
 
 Todos os itens abaixo foram confirmados por leitura do código-fonte real (não são hipóteses).
 
-## Resolvidos nesta rodada
+## Resolvidos na auditoria de produção (2026-12-09)
+
+Cada item tem testes; detalhes e justificativas em `docs/decisoes.md`.
+
+- **Colisão de nomes de saída** — o lote reserva os destinos (disco + tarefas ativas da fila,
+  `reserve_output_path`), o controller recusa destino já reservado e o `FFmpegService` nunca
+  começa sobre arquivo existente. `tests/test_output_collision.py`.
+- **Testes abriam o `phoenix.db` real** — fixture `autouse` `isolated_database` em `conftest.py`.
+- **Fechar a janela durante conversões** — `MainWindow.closeEvent` pergunta, cancela pelo caminho
+  normal, aguarda workers/pool (10 s) e mata FFmpeg filho remanescente. Corrigido também o notify
+  perdido em `QueueWorker.stop()`. `tests/test_shutdown.py`.
+- **Timeout inefetivo** — o watchdog encerra o FFmpeg após `FFMPEG_STALL_TIMEOUT` (300 s) sem
+  saída (pausa não conta). Saídas parciais de falha/cancelamento/timeout são apagadas.
+  `tests/test_ffmpeg_timeout.py`.
+- **Retentativas inúteis** — timeout, disco cheio, destino existente e entrada ausente não passam
+  pelos fallbacks nem pelos retries (`is_permanent_failure`). `tests/test_permanent_failures.py`.
+- **Espaço em disco** — exige 2 GB ou o tamanho da entrada + 10 %; "No space left on device"
+  vira erro claro de disco cheio.
+- **Fila enchia com itens finalizados** — `clear_completed()` remove todos os estados terminais e
+  roda quando a fila atinge 1.000 itens. `tests/test_queue_capacity.py`.
+- **Progresso** — `QueueItem.progress` guarda o valor real; `get_conversion_status()` o devolve.
+- **Configurações sem efeito** — GPU passou a valer; as demais ficam desabilitadas ("ainda não
+  disponível"). `tests/test_settings_effect.py`.
+- **Conversões interrompidas por queda** — na inicialização viram `failed` ("Interrompida") e o
+  parcial é apagado (`app/database/recovery.py`). `tests/test_recovery.py`.
+- **Banco** — migrações atômicas, banco de versão mais nova recusado, backup consistente a cada
+  início (`backups/`, 5 mais recentes) e `--restore-db`. `tests/test_database_backup_migrations.py`.
+- **Build** — dependências travadas com hash (`requirements-lock.txt`), PySide6 ≥ 6.9.3 (CVEs do
+  Qt SVG), FFmpeg 9.1 com SHA-256 conferido, licenças de terceiros no pacote, instalador Inno
+  Setup, versão no `.exe`, CI e release no GitHub Actions.
+
+## Resolvidos em 2026-12-03
 
 - **`ConversionController.get_queue_status()`** — `ConversionStateManager.get_queue_status()`
   passou a existir (teste em `tests/test_conversion_controller.py`).
@@ -30,19 +61,20 @@ Todos os itens abaixo foram confirmados por leitura do código-fonte real (não 
 
 ## Produção / Windows
 
-Validado em Linux com build real do PyInstaller (FFmpeg embutido, PATH zerado, dados na pasta do
-usuário, `--selftest` OK). **Ainda não executado no Windows**: usar o roteiro de `docs/build.md`.
+Build, testes, `--selftest` e instalador rodam em `windows-latest` no CI a cada push. **Ainda não
+validado em hardware real**: GPU NVIDIA/Intel/AMD, telas com escala alta (DPI), instalação e
+desinstalação em um Windows limpo, arquivos muito grandes. Use o roteiro de `docs/build.md`.
 
-- Corrigido: `.spec` misturava one-file e one-folder (o build falhava); dados iam para a pasta de
-  instalação; FFmpeg só no PATH; janela de console piscando em cada chamada do FFmpeg;
-  decodificação de saída pela code page ANSI (quebra com acentos); detecção de GPU via `wmic`
-  (ausente no Windows 11 recente) classificando placa AMD como Intel; encoder de GPU sempre HEVC
-  e sem verificação (agora testa de fato `h264/hevc_nvenc|qsv|amf` e cai para CPU se falhar);
-  opções `-async`/`-vsync` obsoletas; UPX.
-- Não validado: FFmpeg 7.x/8.x (builds recentes do Windows) — só testei com o 6.1 do container;
-  aceleração de GPU em hardware real; assinatura de código (sem assinatura, o SmartScreen avisa);
-  instalador (hoje é uma pasta `.zip`-ável); atualização automática.
-- Licença: builds do FFmpeg com x264 são GPL; ao distribuir, manter o `LICENSE` junto.
+- **Assinatura de código**: o workflow assina se os secrets do certificado existirem; sem
+  certificado, o instalador sai sem assinatura e o SmartScreen avisa.
+- **Atualização automática**: não existe; versões novas saem na página de Releases e o instalador
+  novo atualiza o anterior mantendo o histórico.
+- **Código-fonte do FFmpeg (GPL v3)**: `THIRD_PARTY_NOTICES.md` aponta o commit-fonte; para a
+  conformidade mais segura, publicar também o código-fonte correspondente junto da release.
+- **Fechar a janela** com conversões ativas bloqueia a interface por até 10 s enquanto os workers
+  terminam.
+- **Duas instâncias do app** abertas ao mesmo tempo compartilham o banco: a segunda marcaria como
+  "Interrompida" as conversões em andamento da primeira (a primeira corrige o estado ao terminar).
 
 ## Bugs latentes
 
@@ -80,9 +112,9 @@ usuário, `--selftest` OK). **Ainda não executado no Windows**: usar o roteiro 
     ideal é a tela não forçar taxa nenhuma a menos que o usuário peça.
 
 
-16. A tela **Configurações** grava `max_concurrent_conversions` e `gpu_enabled` no banco, mas nada
-    os lê: `QueueWorker` usa a constante `MAX_CONCURRENT_CONVERSIONS` (2) e `ConversionPage` passa
-    `gpu_enabled=True` fixo. Ligar os campos à fila/conversão, ou removê-los da tela.
+16. Configurações sem efeito estão desabilitadas na tela (concorrência, limpeza automática,
+    metadados, tema, idioma, atualizações, nível de log). Ligar cada uma ao app quando a função
+    existir.
 
 ## Dois sistemas de presets não conectados
 

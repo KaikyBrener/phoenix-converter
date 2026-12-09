@@ -26,18 +26,26 @@ which takes seconds instead of minutes.
 | OS | Windows 10+ (Linux and macOS: from source, less tested) | same |
 | Python | not needed | **3.12 or newer** |
 | FFmpeg | **included** in the build | included by the build script, or install it yourself |
-| RAM / disk | 4 GB RAM, 2 GB free disk on the output drive | same |
+| RAM / disk | 4 GB RAM; free space on the output drive: 2 GB, or the input size + 10 % if bigger | same |
 
 ## Quick Start (Windows)
 
-### Option A - use a built version
+### Option A - install (recommended)
 
-1. Copy the `PHOENIX_Converter` folder anywhere (Python and FFmpeg are not needed).
-2. Run `PHOENIX_Converter.exe`.
-3. To check that everything works on that PC, run `PHOENIX_Converter.exe --selftest`
-   (see [Self-test](#self-test)).
+1. Download `PHOENIX_Converter_Setup_<version>.exe` from the
+   [Releases page](https://github.com/KaikyBrener/phoenix-converter/releases). Python and FFmpeg
+   are not needed. Each release lists the installer's SHA-256.
+2. Run it. It installs for the current user without asking for administrator rights (the first
+   screen lets you install for all users instead). The installer is not digitally signed yet:
+   Windows SmartScreen may warn; click "Mais informações" and then "Executar assim mesmo".
+3. To check that everything works on that PC, run `PHOENIX_Converter.exe --selftest` from the
+   installation folder (see [Self-test](#self-test)).
 
-### Option B - build it yourself (recommended)
+Uninstall from Windows Settings > Apps. The uninstaller asks whether to also delete the
+conversion history, logs and backups (the default keeps them, for a reinstall or an update).
+Installing a new version over an old one keeps the history.
+
+### Option B - build it yourself
 
 1. **Install Python 3.12** from https://www.python.org/downloads/windows/
    and **tick "Add python.exe to PATH"** in the first screen of the installer.
@@ -51,8 +59,11 @@ which takes seconds instead of minutes.
    powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
    ```
    or double-click `scripts\build_windows.bat`. The script creates a virtual environment, installs
-   the dependencies, downloads FFmpeg, runs the tests, builds `dist\PHOENIX_Converter\` and runs the
-   self-test. To also test a real DAV file, add `-SampleDav C:\path\file.dav`.
+   the exact dependency versions of `requirements-lock.txt` (checked by hash), downloads FFmpeg 9.1
+   and checks its SHA-256, runs the tests, builds `dist\PHOENIX_Converter\`, runs the self-test and,
+   when [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed
+   (`winget install JRSoftware.InnoSetup`), creates the installer in `dist\installer\`. To also test
+   a real DAV file, add `-SampleDav C:\path\file.dav`.
 
 ### Option C - run from source
 
@@ -90,8 +101,28 @@ python -m PyInstaller pyinstaller.spec --noconfirm --clean
 Output: `dist/PHOENIX_Converter/` (one-folder build, FFmpeg inside). See [BUILD.md](BUILD.md) and
 [docs/build.md](docs/build.md) for details and a manual test checklist.
 
-> FFmpeg builds with x264 are GPL: keep the FFmpeg `LICENSE` next to the binaries when you
-> distribute the build (the build script copies it).
+> The bundled FFmpeg is GPL v3: keep its `LICENSE` and `README.txt` next to the binaries when you
+> distribute the build (the build script copies them). See
+> [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for every bundled component, its license and
+> where its source code is.
+
+### Dependencies
+
+`requirements.txt` (run) and `requirements-dev.txt` (tests, build, linters) give version ranges.
+The release build installs `requirements-lock.txt`: every package, including dependencies of
+dependencies, at a fixed version with its hashes, for Windows. After changing a requirement,
+regenerate it with the command at the top of `requirements-build.in`.
+
+## Releases
+
+Pushing a tag `vX.Y.Z` (it must match `__version__` in `app/__init__.py`) makes the
+`Release` workflow build the installer on Windows and publish it on the Releases page. A tag with
+a suffix, such as `v2.0.0-rc.1`, is published as a pre-release. Every push and pull request runs the
+same build in the `CI` workflow (the installer is kept as an artifact for 14 days).
+
+Code signing: add the repository secrets `WINDOWS_CERT_PFX_BASE64` (the `.pfx` certificate in
+base64) and `WINDOWS_CERT_PASSWORD`, and the workflow signs the `.exe` and the installer. Without
+them the installer is published unsigned, and the release notes say so.
 
 ## Self-test
 
@@ -109,12 +140,26 @@ exit code is 0 only if everything passed.
 
 | How it runs | Database, logs and temporary files |
 |---|---|
-| Built `.exe` on Windows | `%LOCALAPPDATA%\PHOENIX Converter\` (`phoenix.db`, `logs\`, `temp\`, `selftest.txt`) |
+| Built `.exe` on Windows | `%LOCALAPPDATA%\PHOENIX Converter\` (`phoenix.db`, `backups\`, `logs\`, `temp\`, `selftest.txt`) |
 | Built, Linux / macOS | `~/.local/share/phoenix-converter/` / `~/Library/Application Support/PHOENIX Converter/` |
 | From source | the project folder |
 
 Nothing is written inside the installation folder, so it can live in a read-only location such as
 `C:\Program Files`.
+
+### Backups and restore
+
+Every time the app starts, before anything changes the database, it saves a consistent copy of
+`phoenix.db` in `backups\` (the 5 most recent are kept). To go back to one of them, close the app
+and run:
+
+```powershell
+"%LOCALAPPDATA%\Programs\PHOENIX Converter\PHOENIX_Converter.exe" --restore-db "%LOCALAPPDATA%\PHOENIX Converter\backups\phoenix-<date>.db"
+```
+
+(use the folder where you installed the app). The backup is checked first, and the current
+database is saved as `backups\antes-de-restaurar-<date>.db`, so a restore can be undone. A
+database written by a newer version of the app is refused instead of being used.
 
 ## Usage
 
@@ -125,6 +170,12 @@ Nothing is written inside the installation folder, so it can live in a read-only
 3. Choose the output folder and format (default: MP4).
 4. Pick a quality card (use "CFTV/Vigilância" for `.dav`).
 5. Click "Iniciar Conversão". Each queue item can be paused ("⏸ Pausar" / "▶ Retomar") or cancelled.
+
+Files with the same name (e.g. `camera1\video.dav` and `camera2\video.dav`) get different output
+names (`video.mp4`, `video (1).mp4`); an existing file is never overwritten. Closing the window
+while conversions are running or queued asks first, then cancels them and deletes the incomplete
+files. If the app is closed abruptly (power loss, crash), the conversions that were running are
+marked as failed ("Interrompida") on the next start and their incomplete files are deleted.
 
 ### History
 
@@ -152,7 +203,8 @@ cancelled).
 There is no external configuration file. Fixed values live in `app/utils/constants.py`:
 
 - Simultaneous conversions: 2 (`MAX_CONCURRENT_CONVERSIONS`)
-- Minimum free disk space on the output drive: 2 GB (`MIN_DISK_SPACE_GB`)
+- Minimum free disk space on the output drive: 2 GB (`MIN_DISK_SPACE_GB`), or the input file size
+  + 10 % when that is bigger. A disk that fills up during a conversion stops it with a clear error
 - Temporary files retention: 1 day (`TEMP_FILE_RETENTION_DAYS`)
 - Logs: rotation 500 MB, retention 7 days, in `logs/phoenix.log` (see the data folder above)
 - FFmpeg with no output for 300 s (time paused does not count) is stopped (`FFMPEG_STALL_TIMEOUT`)

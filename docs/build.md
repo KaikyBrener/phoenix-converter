@@ -11,6 +11,14 @@
 - Dependências de execução em `requirements.txt` (`PySide6`, `psutil`, `loguru`); ferramentas de
   teste/build/qualidade em `requirements-dev.txt` (`pytest`, `pytest-cov`, `PyInstaller`, `black`,
   `flake8`, `mypy`, `pylint`). Versões com faixa (`>=`), testadas com PySide6 6.12, PyInstaller 6.22.
+- O build de produção **não** usa as faixas: instala `requirements-lock.txt` (versões exatas e
+  hashes, gerado de `requirements-build.in`) com `pip install --require-hashes`. Para atualizar:
+
+  ```bash
+  uv pip compile requirements-build.in --python-platform windows --python-version 3.12 \
+      --generate-hashes -o requirements-lock.txt
+  pip-audit -r requirements-lock.txt
+  ```
 
 ## Rodar em desenvolvimento
 
@@ -25,15 +33,26 @@ sugerir isso como solução de troubleshooting).
 
 ## Empacotar (PyInstaller)
 
-Windows (recomendado): um script faz tudo (venv, dependências, FFmpeg, testes, build, autoteste).
+Windows (recomendado): um script faz tudo, em 6 etapas: venv e dependências do lock; FFmpeg;
+testes; PyInstaller; autoteste; instalador (se o Inno Setup 6 estiver instalado).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1 -SampleDav C:\caminho\arquivo.dav
 ```
 
-Manual (qualquer SO): coloque `ffmpeg` e `ffprobe` em `vendor/ffmpeg/` (pasta ignorada pelo git;
-o script baixa o build "essentials" do gyan.dev) e rode `pyinstaller pyinstaller.spec --noconfirm --clean`.
+Parâmetros: `-SkipTests`, `-RequireInstaller` (falha se o ISCC não existir), `-ReleaseLabel`
+(rótulo do instalador, ex. `2.0.0-rc.1`), `-CertificatePath` (assina exe e instalador com
+`signtool`; senão saem sem assinatura), `-FfmpegVersion`/`-FfmpegSha256`.
+
+FFmpeg: o script baixa a versão **fixada** (`9.1`, build "essentials" do gyan.dev, URL
+versionada), confere o SHA-256 e falha se não bater; copia `ffmpeg.exe`, `ffprobe.exe`, `LICENSE`
+e grava `VERSION` em `vendor/ffmpeg/`. Para trocar de versão, atualize os dois parâmetros e
+`THIRD_PARTY_NOTICES.md` (o FFmpeg embutido é GPL v3: quem distribui deve oferecer o código-fonte
+correspondente).
+
+Manual (qualquer SO): coloque `ffmpeg` e `ffprobe` em `vendor/ffmpeg/` (pasta ignorada pelo git)
+e rode `pyinstaller pyinstaller.spec --noconfirm --clean`.
 
 Conteúdo do `pyinstaller.spec` (validado com um build real em Linux):
 - Build **one-folder** (`dist/PHOENIX_Converter/`): o `.spec` antigo misturava one-file e one-folder e
@@ -45,6 +64,36 @@ Conteúdo do `pyinstaller.spec` (validado com um build real em Linux):
 - `hiddenimports` coleta só submódulos de `loguru`.
 - Ícone: `app/assets/icons/app.ico` **se existir**; senão o executável sai sem ícone.
 - Nome do executável/pasta de saída: `PHOENIX_Converter`.
+- `LICENSE` e `THIRD_PARTY_NOTICES.md` vão junto; no Windows o `.exe` recebe version resource
+  (versão de `app/__init__.py`).
+
+### Instalador (Inno Setup)
+
+`installer/phoenix_converter.iss` (precisa do Inno Setup 6; o script o chama na etapa 6) gera
+`dist\installer\PHOENIX_Converter_Setup_<versão>.exe` e um `.sha256` ao lado. Instalação por
+usuário (sem admin) em `%LOCALAPPDATA%\Programs\PHOENIX Converter`, atalho no Menu Iniciar
+(opcional na área de trabalho), em português. O `AppId` é fixo: **não mude**, senão as
+atualizações deixam de substituir a instalação anterior. O desinstalador pergunta se deve apagar
+os dados (`%LOCALAPPDATA%\PHOENIX Converter`: banco, backups, logs); em desinstalação silenciosa
+os dados são mantidos. O `.iss` precisa ficar em UTF-8 com BOM e CRLF (`.gitattributes`).
+
+### CI e releases
+
+- `.github/workflows/ci.yml`: a cada push/PR roda `build_windows.ps1 -RequireInstaller` em
+  `windows-latest` e publica o instalador como artefato. Se falhar, as últimas linhas do log viram
+  uma anotação "Falha no build" no check-run.
+- `.github/workflows/release.yml`: um push de tag `v*` confere que a tag bate com `__version__`,
+  gera o instalador e cria a GitHub Release com o `.exe`, o `.sha256` e as notas (primeira seção
+  do `CHANGELOG.md`). Tags com sufixo (`v2.0.0-rc.1`) saem como **pré-release**.
+- Assinatura: se os secrets `WINDOWS_CERT_PFX_BASE64` (PFX em base64) e `WINDOWS_CERT_PASSWORD`
+  existirem, exe e instalador são assinados; senão a release avisa que não há assinatura (o
+  Windows SmartScreen mostra "Editor desconhecido").
+
+Publicar uma versão: atualizar `__version__` e o `CHANGELOG.md`, fazer merge na `main` e
+
+```bash
+git tag v2.0.0-rc.1 && git push origin v2.0.0-rc.1
+```
 
 ### Onde o app grava dados
 
@@ -81,6 +130,12 @@ código de saída é 0 só se tudo passou.
 7. Máquina com GPU: o `selftest.txt` lista os encoders funcionais; o log (`logs\phoenix.log`)
    mostra `Encoder de GPU em uso`.
 8. Pasta/arquivo com acento e espaço (ex.: `Gravações câmera\vídeo ação.dav`).
+9. Instalador: instalar sem admin, abrir pelo Menu Iniciar, instalar a mesma versão de novo por
+   cima (deve substituir), desinstalar respondendo "Não" (dados ficam) e depois "Sim" (pasta de
+   dados some).
+10. Fechar a janela com uma conversão em andamento: confirma, cancela e nenhum `ffmpeg.exe` fica
+    no Gerenciador de Tarefas. Matar o app pelo Gerenciador no meio de uma conversão e reabrir: o
+    histórico mostra a conversão como falha ("interrompida") e o arquivo parcial foi apagado.
 
 ## Variáveis de ambiente
 

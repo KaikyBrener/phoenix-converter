@@ -69,7 +69,8 @@ Confirmado por busca: nenhuma instanciação encontrada fora do próprio módulo
   `app/controllers/__init__.py`, nunca instanciado por nenhuma página.
 - `app/repositories/queue_repository.py` (`QueueRepository`) — cria a tabela `queue` e tem CRUD
   completo, mas nunca é instanciado; a fila em memória (`ConversionStateManager`) não é
-  persistida em disco, então a fila **não sobrevive a um reinício** da aplicação.
+  persistida em disco, então a fila **não sobrevive a um reinício** da aplicação (as linhas do
+  histórico que ficaram ativas são marcadas como interrompidas por `app/database/recovery.py`).
 
 Essas três classes parecem ser uma geração mais antiga da fila de conversão, substituída pelo
 trio `ConversionStateManager` + `QueueWorker` + `ConversionWorker` sem remoção do código antigo.
