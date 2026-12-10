@@ -131,6 +131,11 @@ def ensure_unique_filename(filepath: str) -> str:
         counter += 1
 
 
+def display_file_name(filepath: str) -> str:
+    """Last part of a path written with "/" or "\\" (the file dialog and Path() disagree on Windows)"""
+    return str(filepath or "").replace("\\", "/").rstrip("/").split("/")[-1]
+
+
 def path_key(filepath: str) -> str:
     """Comparable form of a path: absolute, and case-insensitive where the OS is (Windows)"""
     return os.path.normcase(os.path.abspath(str(filepath)))
