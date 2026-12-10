@@ -1,6 +1,6 @@
 # PHOENIX Converter - Changelog
 
-## [2.0.0] - Release candidate 1 (2026-12-09)
+## [2.0.0] - Release candidate 2 (2026-12-10)
 
 ### Added
 - Conversão de `.dav` (DVR) para MP4 por **remux** (sem recodificar o vídeo) quando a gravação já
@@ -50,6 +50,8 @@
 - O espaço livre exigido considera o tamanho da entrada (o maior entre 2 GB e entrada + 10 %).
 - Migrações do banco são atômicas e um banco de versão mais nova é recusado em vez de corrompido.
 - Os testes não tocam mais o banco real.
+- A aba Histórico voltou a listar as conversões: as datas lidas do banco quebravam a consulta e o
+  desenho da tabela falhava em silêncio. Mostra só o nome do arquivo, também com caminhos do Windows.
 
 ### Changed
 - Versão única em `app.__version__` (sidebar e log de inicialização leem dela).

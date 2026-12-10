@@ -8,6 +8,16 @@ from app.models.conversion_model import ConversionHistory
 from app.utils.exceptions import DatabaseException
 
 
+def _parse_timestamp(value) -> Optional[datetime]:
+    """SQLite returns timestamps as text ("2026-12-10 14:53:14[.ffffff]"); the model wants datetime."""
+    if value is None or isinstance(value, datetime):
+        return value
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
 class ConversionRepository:
     """Repository for managing conversion history"""
     
@@ -143,9 +153,9 @@ class ConversionRepository:
             duration_seconds=row[12],
             file_size_input=row[13],
             file_size_output=row[14],
-            start_time=row[15],
-            end_time=row[16],
+            start_time=_parse_timestamp(row[15]),
+            end_time=_parse_timestamp(row[16]),
             error_message=row[17],
-            created_at=row[18],
-            updated_at=row[19]
+            created_at=_parse_timestamp(row[18]),
+            updated_at=_parse_timestamp(row[19])
         )

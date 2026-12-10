@@ -101,3 +101,55 @@ def test_statistics_reflect_real_outcomes(controller, fresh_state_manager, tmp_p
     assert stats["completed"] == 1
     assert stats["failed"] == 1
     assert stats["success_rate"] == 50
+
+
+def test_history_tab_lists_recent_conversions(controller, fresh_state_manager, tmp_path):
+    # SQLite gives timestamps back as text: the History tab used to call datetime methods on
+    # them, log "str.replace() takes no keyword arguments" and show an empty table.
+    from app.controllers.dashboard_controller import DashboardController
+
+    task_id, out = _queue(controller, tmp_path, "recent")
+    fresh_state_manager.get_next_task()
+    out.write_bytes(b"z")
+    fresh_state_manager.mark_completed(task_id)
+
+    dashboard = DashboardController.__new__(DashboardController)
+    dashboard._conversion_repo = controller._conversion_repo
+    dashboard._logger = controller._logger
+
+    history = dashboard.get_conversion_history(days=30)
+    assert [row["state"] for row in history] == [ConversionState.COMPLETED.value]
+    assert history[0]["created_at"] and history[0]["end_time"]
+    assert len(dashboard.get_recent_conversions()) == 1
+
+
+def test_history_table_renders_every_column(controller, fresh_state_manager, tmp_path, monkeypatch):
+    # The table had never received a row (see the test above), so its drawing code never ran.
+    from app.controllers import dashboard_controller as module
+    from app.ui.pages.dashboard_page import DashboardPage
+
+    connection = controller._conversion_repo.db
+
+    class FakeDatabaseManager:
+        def get_connection(self):
+            return connection
+
+    monkeypatch.setattr(module, "DatabaseManager", FakeDatabaseManager)
+
+    done_id, done_out = _queue(controller, tmp_path, "pronto")
+    _queue(controller, tmp_path, "esperando")  # still queued: no output size, no duration
+    fresh_state_manager.get_next_task()
+    done_out.write_bytes(b"z" * 2048)
+    fresh_state_manager.mark_completed(done_id)
+
+    page = DashboardPage()
+    table = page.table
+    assert table.rowCount() == 2
+    rows = {table.item(r, 0).text(): [table.item(r, c).text() for c in range(7)]
+            for r in range(2)}
+    done = rows["pronto.mp4"]
+    assert done[1] == "pronto_out.mp4"
+    assert done[2] == "COMPLETED" and done[3] == "100.0%" and done[4] == "2.00 KB"
+    assert len(done[5]) == 10  # YYYY-MM-DD
+    waiting = rows["esperando.mp4"]
+    assert waiting[2] == "QUEUED" and waiting[6] == "--"

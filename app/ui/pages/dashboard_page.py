@@ -5,13 +5,14 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView
 )
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont
 from datetime import datetime
 
 from app.utils.constants import UIColors
 from app.controllers.dashboard_controller import DashboardController
 from app.ui.components.custom_button import CustomButton
-from app.utils.file_utils import format_file_size
+from app.services.logging_service import LoggingService
+from app.utils.file_utils import display_file_name, format_file_size
 
 
 class DashboardPage(QWidget):
@@ -96,46 +97,47 @@ class DashboardPage(QWidget):
             )
 
             self.table.setRowCount(len(conversions))
+            text_color = QColor(UIColors.TEXT_PRIMARY.value)
 
             for row, conversion in enumerate(conversions):
                 # Input file
                 input_item = QTableWidgetItem(
-                    conversion.get('input_path', '').split('/')[-1]
+                    display_file_name(conversion.get('input_path', ''))
                 )
-                input_item.setForeground(UIColors.TEXT_PRIMARY.value)
+                input_item.setForeground(text_color)
                 self.table.setItem(row, 0, input_item)
 
                 # Output file
                 output_item = QTableWidgetItem(
-                    conversion.get('output_path', '').split('/')[-1]
+                    display_file_name(conversion.get('output_path', ''))
                 )
-                output_item.setForeground(UIColors.TEXT_PRIMARY.value)
+                output_item.setForeground(text_color)
                 self.table.setItem(row, 1, output_item)
 
                 # State
                 state_item = QTableWidgetItem(
                     conversion.get('state', 'unknown').upper()
                 )
-                state_item.setForeground(UIColors.TEXT_PRIMARY.value)
+                state_item.setForeground(text_color)
                 self.table.setItem(row, 2, state_item)
 
                 # Progress
-                progress = conversion.get('progress', 0)
+                progress = conversion.get('progress') or 0
                 progress_item = QTableWidgetItem(f"{progress:.1f}%")
-                progress_item.setForeground(UIColors.TEXT_PRIMARY.value)
+                progress_item.setForeground(text_color)
                 self.table.setItem(row, 3, progress_item)
 
                 # Output size
-                size = conversion.get('file_size_output', 0)
+                size = conversion.get('file_size_output') or 0
                 size_item = QTableWidgetItem(format_file_size(size))
-                size_item.setForeground(UIColors.TEXT_PRIMARY.value)
+                size_item.setForeground(text_color)
                 self.table.setItem(row, 4, size_item)
 
                 # Date
                 created_at = conversion.get('created_at', '')
                 date_str = created_at[:10] if created_at else ''
                 date_item = QTableWidgetItem(date_str)
-                date_item.setForeground(UIColors.TEXT_PRIMARY.value)
+                date_item.setForeground(text_color)
                 self.table.setItem(row, 5, date_item)
 
                 # Duration
@@ -146,8 +148,9 @@ class DashboardPage(QWidget):
                 else:
                     duration_str = "--"
                 duration_item = QTableWidgetItem(duration_str)
-                duration_item.setForeground(UIColors.TEXT_PRIMARY.value)
+                duration_item.setForeground(text_color)
                 self.table.setItem(row, 6, duration_item)
 
         except Exception as e:
-            pass
+            # Never break the page, but leave a trace: this used to fail silently
+            LoggingService.get_logger().error(f"Erro ao carregar o histórico: {e}")

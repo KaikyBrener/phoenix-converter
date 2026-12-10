@@ -4,7 +4,7 @@ import pytest
 
 from app.ui.pages.conversion_page import ConversionPage
 from app.utils.exceptions import ConversionException
-from app.utils.file_utils import path_key, reserve_output_path
+from app.utils.file_utils import display_file_name, path_key, reserve_output_path
 
 
 def _same_name_in_two_folders(tmp_path):
@@ -117,3 +117,9 @@ def test_failed_conversion_removes_its_partial_output(tmp_path):
 
     assert ok is False
     assert not out.exists(), "a retry of the task would be refused by the overwrite guard"
+
+
+def test_history_shows_only_the_file_name_for_windows_and_dialog_paths():
+    assert display_file_name(r"C:\Users\Ana\Desktop\câmera 1.mp4") == "câmera 1.mp4"
+    assert display_file_name("C:/Users/Ana/Downloads/câmera 1.dav") == "câmera 1.dav"
+    assert display_file_name("") == ""
