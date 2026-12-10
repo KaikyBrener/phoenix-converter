@@ -101,3 +101,23 @@ def test_statistics_reflect_real_outcomes(controller, fresh_state_manager, tmp_p
     assert stats["completed"] == 1
     assert stats["failed"] == 1
     assert stats["success_rate"] == 50
+
+
+def test_history_tab_lists_recent_conversions(controller, fresh_state_manager, tmp_path):
+    # SQLite gives timestamps back as text: the History tab used to call datetime methods on
+    # them, log "str.replace() takes no keyword arguments" and show an empty table.
+    from app.controllers.dashboard_controller import DashboardController
+
+    task_id, out = _queue(controller, tmp_path, "recent")
+    fresh_state_manager.get_next_task()
+    out.write_bytes(b"z")
+    fresh_state_manager.mark_completed(task_id)
+
+    dashboard = DashboardController.__new__(DashboardController)
+    dashboard._conversion_repo = controller._conversion_repo
+    dashboard._logger = controller._logger
+
+    history = dashboard.get_conversion_history(days=30)
+    assert [row["state"] for row in history] == [ConversionState.COMPLETED.value]
+    assert history[0]["created_at"] and history[0]["end_time"]
+    assert len(dashboard.get_recent_conversions()) == 1
