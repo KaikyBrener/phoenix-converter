@@ -30,7 +30,7 @@ Cada item tem testes; detalhes e justificativas em `docs/decisoes.md`.
 - **Banco** — migrações atômicas, banco de versão mais nova recusado, backup consistente a cada
   início (`backups/`, 5 mais recentes) e `--restore-db`. `tests/test_database_backup_migrations.py`.
 - **Build** — dependências travadas com hash (`requirements-lock.txt`), PySide6 ≥ 6.9.3 (CVEs do
-  Qt SVG), FFmpeg 9.1 com SHA-256 conferido, licenças de terceiros no pacote, instalador Inno
+  Qt SVG), FFmpeg 8.1 com SHA-256 conferido, licenças de terceiros no pacote, instalador Inno
   Setup, versão no `.exe`, CI e release no GitHub Actions.
 
 ## Resolvidos em 2026-12-03

@@ -48,11 +48,12 @@ Parâmetros: `-SkipTests`, `-RequireInstaller` (falha se o ISCC não existir), `
 Python: o script usa o Python 3.12 (`py -3.12` ou o `python` do PATH, se for 3.12), a versão para
 a qual o lock foi gerado; outra versão 3.12+ só entra, com aviso, se não houver 3.12.
 
-FFmpeg: o script baixa a versão **fixada** (`9.1`, build "essentials" do gyan.dev, URL
-versionada; se o site falhar — ele já respondeu 503 por alguns minutos —, tenta de novo com
-espera e usa o espelho oficial no GitHub, `GyanD/codexffmpeg`), confere o SHA-256 e falha se não
-bater; copia `ffmpeg.exe`, `ffprobe.exe`, `LICENSE`
-e grava `VERSION` em `vendor/ffmpeg/`. Para trocar de versão, atualize os dois parâmetros e
+FFmpeg: o script baixa a versão **fixada** (`8.1`, build "essentials" do gyan.dev, URL
+versionada, primeiro do espelho oficial no GitHub, `GyanD/codexffmpeg`, depois do site, que já
+respondeu 503 por horas; tenta de novo com espera), confere o SHA-256 e falha se não bater; copia `ffmpeg.exe`, `ffprobe.exe`, `LICENSE`
+e grava `VERSION` em `vendor/ffmpeg/`. **Não suba para o FFmpeg 9.x** sem rever a GPU: ele usa a
+API 13.1 do NVENC, que exige driver NVIDIA 610+, e as GTX 900/1000 ficaram no driver 580 — nelas o
+app cairia sempre para a CPU (confirmado numa GTX 960 com driver 582.66: 9.1 falha, 8.1 funciona). Para trocar de versão, atualize os dois parâmetros e
 `THIRD_PARTY_NOTICES.md` (o FFmpeg embutido é GPL v3: quem distribui deve oferecer o código-fonte
 correspondente).
 

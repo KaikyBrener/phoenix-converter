@@ -160,3 +160,11 @@ def test_ci_and_release_workflows_build_on_windows():
     assert 'tags: ["v*"]' in release and "--prerelease" in release
     assert "__version__" in release  # the tag must match the app version
     assert "secrets.WINDOWS_CERT_PFX_BASE64" in release
+
+
+def test_ffmpeg_stays_on_a_series_that_drives_older_nvidia_cards():
+    # FFmpeg 9 requires NVENC API 13.1 (driver 610+); GTX 900/1000 stop at driver 580, so they
+    # would never use the GPU. 8.1 was confirmed on a GTX 960 with driver 582.66.
+    script = _text("scripts/build_windows.ps1")
+    version = re.search(r'\$FfmpegVersion = "([\d.]+)"', script).group(1)
+    assert int(version.split(".")[0]) <= 8
