@@ -59,7 +59,7 @@ Installing a new version over an old one keeps the history.
    powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
    ```
    or double-click `scripts\build_windows.bat`. The script creates a virtual environment, installs
-   the exact dependency versions of `requirements-lock.txt` (checked by hash), downloads FFmpeg 9.1
+   the exact dependency versions of `requirements-lock.txt` (checked by hash), downloads FFmpeg 8.1
    and checks its SHA-256, runs the tests, builds `dist\PHOENIX_Converter\`, runs the self-test and,
    when [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed
    (`winget install JRSoftware.InnoSetup`), creates the installer in `dist\installer\`. To also test

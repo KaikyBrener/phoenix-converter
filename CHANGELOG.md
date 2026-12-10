@@ -28,8 +28,8 @@
   conversão cai para CPU se ele falhar; detecção de GPU no Windows sem `wmic`.
 - Instalador para Windows (Inno Setup, sem precisar de administrador, em português); o
   desinstalador pergunta se deve apagar os dados. Executável com informações de versão.
-- Build com dependências travadas por hash (`requirements-lock.txt`) e FFmpeg 9.1 fixado por versão
-  e SHA-256; licenças de terceiros (`THIRD_PARTY_NOTICES.md`) incluídas no pacote.
+- Build com dependências travadas por hash (`requirements-lock.txt`) e FFmpeg 8.1 fixado por versão
+  e SHA-256 (a série 9 não usa a GPU das GTX 900/1000, presas ao driver 580); licenças de terceiros (`THIRD_PARTY_NOTICES.md`) incluídas no pacote.
 - CI no Windows a cada push e release automática por tag, com o SHA-256 do instalador.
 
 ### Fixed

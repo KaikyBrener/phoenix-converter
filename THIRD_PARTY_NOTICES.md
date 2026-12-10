@@ -3,16 +3,18 @@
 O PHOENIX Converter é distribuído sob a licença MIT (veja `LICENSE`). O executável e o instalador
 para Windows incluem os componentes abaixo, cada um sob a sua própria licença.
 
-## FFmpeg 9.1 (build "essentials" de www.gyan.dev)
+## FFmpeg 8.1 (build "essentials" de www.gyan.dev)
 
 - Arquivos: `ffmpeg\ffmpeg.exe`, `ffmpeg\ffprobe.exe`, na pasta do programa.
 - Licença: **GPL v3**. O texto completo está em `ffmpeg\LICENSE`; a configuração do build e as
   bibliotecas incluídas estão em `ffmpeg\README.txt`.
-- Código-fonte correspondente: FFmpeg no commit
-  [74e4393595](https://github.com/FFmpeg/FFmpeg/commit/74e4393595), com as bibliotecas e a
+- Código-fonte correspondente: FFmpeg 8.1
+  ([tag n8.1](https://github.com/FFmpeg/FFmpeg/releases/tag/n8.1),
+  [ffmpeg-8.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-8.1.tar.xz)), com as bibliotecas e a
   configuração listadas em `ffmpeg\README.txt`. O pacote binário usado é
-  `https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip`
-  (SHA-256 `b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd`).
+  `ffmpeg-8.1-essentials_build.zip` do gyan.dev, baixado do espelho
+  `https://github.com/GyanD/codexffmpeg/releases/download/8.1/`
+  (SHA-256 `8748283d821613d930b0e7be685aaa9df4ca6f0ad4d0c42fd02622b3623463c6`).
 - O FFmpeg roda como um programa separado, chamado pelo PHOENIX Converter na linha de comando; ele
   não é ligado ao código do aplicativo.
 

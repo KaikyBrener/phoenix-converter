@@ -7,7 +7,7 @@
 
   O que faz:
     1. cria .venv e instala requirements-lock.txt (versões e hashes fixos; Python 3.12+)
-    2. baixa o FFmpeg da versão fixada em -FfmpegVersion (build "essentials", gyan.dev) para vendor\ffmpeg, confere o
+    2. baixa o FFmpeg da versão fixada em -FfmpegVersion (build "essentials" do gyan.dev) para vendor\ffmpeg, confere o
        SHA-256 e para se ele não bater
     3. roda os testes
     4. gera dist\PHOENIX_Converter\ com o FFmpeg dentro
@@ -26,15 +26,17 @@ param(
     # Sem certificado, nada é assinado e o Windows SmartScreen alerta quem instalar.
     [string]$CertificatePath = "",
     # FFmpeg fixo: mudar a versão exige o SHA-256 publicado pelo gyan.dev para o mesmo arquivo
-    # (https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-<versão>-essentials_build.zip.sha256)
-    [string]$FfmpegVersion = "9.1",
-    [string]$FfmpegSha256 = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+    # (https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-<versão>-essentials_build.zip.sha256).
+    # Fica na série 8.x: o FFmpeg 9 usa a API 13.1 do NVENC, que exige driver NVIDIA 610+, e as
+    # GTX 900/1000 param no driver 580 — com ele, essas placas nunca usariam a GPU.
+    [string]$FfmpegVersion = "8.1",
+    [string]$FfmpegSha256 = "8748283d821613d930b0e7be685aaa9df4ca6f0ad4d0c42fd02622b3623463c6"
 )
-# Mesmo arquivo em dois lugares: o site do gyan.dev e o espelho dele no GitHub. O SHA-256 é
-# conferido de qualquer forma, então o espelho não muda o que entra no build.
+# Mesmo arquivo em dois lugares: o espelho do gyan.dev no GitHub (mais estável) e o próprio site.
+# O SHA-256 é conferido de qualquer forma, então a origem não muda o que entra no build.
 $FfmpegUrls = @(
-    "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FfmpegVersion-essentials_build.zip",
-    "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/ffmpeg-$FfmpegVersion-essentials_build.zip"
+    "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/ffmpeg-$FfmpegVersion-essentials_build.zip",
+    "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FfmpegVersion-essentials_build.zip"
 )
 
 $ErrorActionPreference = "Stop"
